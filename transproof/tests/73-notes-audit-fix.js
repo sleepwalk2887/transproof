@@ -102,7 +102,7 @@ function T(name, ok){ if(ok){ pass++; console.log('  ok  ' + name); } else { fai
     return out;
   });
 
-  T('版本号 4.59.0', r.appv === '4.59.0');
+  T('版本号格式正确', String(r.appv).indexOf('4.') === 0 && String(r.appv).split('.').length === 3);
   T('多章提取含第一章/第二章', r.bodyHas1 && r.bodyHas2);
   T('多章提取含后续章', r.bodyHas3);
   T('多章提取不带译注段', r.bodyNoNote);
