@@ -10,7 +10,8 @@ const PL = { stage: 0, draft: '', critique: '', final: '', running: false, cance
 /* 术语表（白名单要件，供批评/精修段锁定一致） */
 function plTerms(){
   const a = [];
-  if(TERMS.length) a.push(TERMS.slice(0,80).map(t => t.src + ' → ' + t.dst + (t.note?'（'+t.note+'）':'')).join('\n'));
+  const _stPl = (typeof saneTerms === 'function') ? saneTerms() : TERMS;
+  if(_stPl.length) a.push(_stPl.slice(0,80).map(t => t.src + ' → ' + t.dst + (t.note?'（'+t.note+'）':'')).join(String.fromCharCode(10)));
   if(GLOSS && GLOSS.terms && GLOSS.terms.length){
     const g = GLOSS.terms.filter(t => t.status === 'confirmed' && t.foreign && t.zh).slice(0,60)
       .map(t => t.foreign + ' → ' + t.zh).join('\n');

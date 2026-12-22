@@ -1,5 +1,5 @@
 /* ═══════════ 配置与状态 ═══════════ */
-const APP_VERSION = '4.62.0'; // 全局版本号：TransProof.version 与 #g-version 标签共用
+const APP_VERSION = '4.63.0'; // 全局版本号：TransProof.version 与 #g-version 标签共用
 /* 左下角版本显示（v4.39.1） */
 (function(){
   function addVerTag(){
@@ -34,6 +34,103 @@ const DEF_CFG = {
 };
 let CFG = load(LS.cfg, DEF_CFG);
 let TERMS = load(LS.terms, []);
+let TP_BAD_TERMS = [];
+function termHasWordChar(s){
+  s = String(s || '');
+  for(let i = 0; i < s.length; i++){
+    const c = s.charCodeAt(i);
+    if((c >= 48 && c <= 57) || (c >= 65 && c <= 90) || (c >= 97 && c <= 122) || (c >= 19968 && c <= 40959)) return true;
+  }
+  return false;
+}
+function termParensOK(s){
+  s = String(s || '');
+  let a = 0, b = 0, c = 0, d = 0;
+  for(let i = 0; i < s.length; i++){
+    const ch = s.charAt(i);
+    if(ch === '（') a++; else if(ch === '）') b++;
+    else if(ch === '(') c++; else if(ch === ')') d++;
+  }
+  return a === b && c === d;
+}
+function termIsSane(t){
+  if(!t || typeof t !== 'object') return false;
+  const src = String(t.src || '').trim();
+  const dst = String(t.dst || '').trim();
+  if(!src || !dst) return false;
+  if(src.length > 160 || dst.length > 240) return false;
+  if(!termHasWordChar(src) || !termHasWordChar(dst)) return false;
+  if(src.indexOf(String.fromCharCode(10)) >= 0 || dst.indexOf(String.fromCharCode(10)) >= 0) return false;
+  if(!termParensOK(src) || !termParensOK(dst)) return false;
+  return true;
+}
+function sanitizeTerms(list){
+  const good = [], bad = [];
+  (Array.isArray(list) ? list : []).forEach(t => { if(termIsSane(t)) good.push(t); else bad.push(t); });
+  return { good: good, bad: bad };
+}
+function saneTerms(){
+  return (Array.isArray(TERMS) ? TERMS : []).filter(termIsSane);
+}
+(function(){
+  const r = sanitizeTerms(TERMS);
+  if(r.bad.length){ TP_BAD_TERMS = r.bad; TERMS = r.good; save(LS.terms, TERMS); }
+})();
+function replaceTermOutsideParen(text, src, dst){
+  const s = String(text || '');
+  const a = String(src || '');
+  if(!a) return s;
+  const d = String(dst || '');
+  let out = '', i = 0, depth = 0;
+  while(i < s.length){
+    const ch = s.charAt(i);
+    if(ch === '（' || ch === '('){ depth++; out += ch; i++; continue; }
+    if(ch === '）' || ch === ')'){ if(depth > 0) depth--; out += ch; i++; continue; }
+    if(depth === 0 && s.slice(i, i + a.length) === a){
+      if(d !== a && s.slice(i, i + d.length) === d){ out += d; i += d.length; continue; }
+      out += d; i += a.length; continue;
+    }
+    out += ch; i++;
+  }
+  return out;
+}
+function stripDuplicateParens(text){
+  const s = String(text || '');
+  let out = '', i = 0;
+  const closers = ['”', '」', '』', '》', '"'];
+  while(i < s.length){
+    const ch = s.charAt(i);
+    if(ch === '（'){
+      const j = s.indexOf('）', i + 1);
+      if(j > i + 1){
+        const inner = s.slice(i + 1, j);
+        if(inner && inner.indexOf('（') < 0 && inner.indexOf('(') < 0){
+          let hit = out.slice(-inner.length) === inner;
+          if(!hit){
+            for(let k = 0; k < closers.length; k++){
+              const x = inner + closers[k];
+              if(out.slice(-x.length) === x){ hit = true; break; }
+            }
+          }
+          if(hit){ i = j + 1; continue; }
+        }
+      }
+    }
+    out += ch; i++;
+  }
+  return out;
+}
+function repairBadTermText(text){
+  let s = String(text || '');
+  (Array.isArray(TP_BAD_TERMS) ? TP_BAD_TERMS : []).forEach(t => {
+    if(!t || !t.src || !t.dst) return;
+    if(termHasWordChar(t.src)) return;
+    if(s.indexOf(t.dst) < 0) return;
+    s = s.split(t.dst).join(t.src);
+    s = stripDuplicateParens(s);
+  });
+  return s;
+}
 let PREFS = load(LS.prefs, '');
 let ABORT = null, LAST_OUT = '', RUNNING = false;
 let PAUSE = null, PAUSE_REQUESTED = false; // 暂停态：保留已生成内容，支持续写

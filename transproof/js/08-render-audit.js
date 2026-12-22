@@ -627,7 +627,7 @@ function termAudit(text, srcText){
   const s = String(srcText || '').toLowerCase();
   const used = [], conflict = [], multi = [];
   const __seenT = {};
-  TERMS.forEach(term => {
+  (typeof saneTerms === 'function' ? saneTerms() : TERMS).forEach(term => {
     const src = (term.src || '').trim(), dst = (term.dst || '').trim();
     if(!dst) return;
     const __kk = src.toLowerCase() + '|' + dst;

@@ -114,8 +114,9 @@ function buildTransSystem(proofMode){
 
   // 术语锁定
   const termMode = $('#ts-term').value;
-  if(termMode !== 'off' && TERMS.length){
-    const sample = TERMS.slice(0, 80).map(t => t.src + ' → ' + t.dst + (t.note ? '（' + t.note + '）' : '')).join('\n');
+  const _st = (typeof saneTerms === 'function') ? saneTerms() : TERMS;
+  if(termMode !== 'off' && _st.length){
+    const sample = _st.slice(0, 80).map(t => t.src + ' → ' + t.dst + (t.note ? '（' + t.note + '）' : '')).join(String.fromCharCode(10));
     L.push('【术语库锁定 — ' + (termMode === 'strict' ? '严格一致，不容手写变体' : '已确认术语严格一致') + '】');
     L.push(sample);
     L.push('');
@@ -495,6 +496,7 @@ function tsImportNotes(parsed, dest){
       const k = p.foreign.toLowerCase();
       const ex = TERMS.find(x => x && x.src && String(x.src).trim().toLowerCase() === k);
       if(ex){ skipped++; return; }
+      if(typeof termIsSane === 'function' && !termIsSane({ src: p.foreign, dst: p.zh })){ skipped++; return; }
       TERMS.push({ src: p.foreign, dst: p.zh, cat: cat, note: p.note || '' });
       added++;
     } else {

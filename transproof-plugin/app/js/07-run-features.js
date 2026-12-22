@@ -27,10 +27,11 @@ function buildSystem(){
   });
 
   if($('#c-term').checked){
-    if(TERMS.length){
+    const _st = (typeof saneTerms === 'function') ? saneTerms() : TERMS;
+    if(_st.length){
       L.push('');
       L.push(TPL.termHeader);
-      TERMS.slice(0, 300).forEach(t => {
+      _st.slice(0, 300).forEach(t => {
         L.push('· ' + t.src + ' → ' + t.dst + (t.note ? '（' + t.note + '）' : ''));
       });
       L.push(fill(TPL.termFoot, V));
@@ -183,17 +184,18 @@ function termEnforce(text){
   if(!text) return { out: text, fixed: [] };
   let out = String(text);
   const fixed = [];
-  const banned = (GLOSS.terms || []).filter(x => x && x.status === 'rejected' && x.recommend === 'ban' && x.foreign);
+  const banned = (GLOSS.terms || []).filter(x => x && x.status === 'rejected' && x.recommend === 'ban' && x.foreign && x.zh && termIsSane({ src: x.foreign, dst: x.zh }));
   banned.forEach(b => {
     if(b.zh && out.indexOf(b.foreign) >= 0){
-      out = out.split(b.foreign).join(b.zh);
-      fixed.push({ from: b.foreign, to: b.zh, note: '禁用译法已改正' });
+      const nxt = replaceTermOutsideParen(out, b.foreign, b.zh);
+      if(nxt !== out){ out = nxt; fixed.push({ from: b.foreign, to: b.zh, note: '禁用译法已改正' }); }
     }
   });
-  TERMS.forEach(x => {
+  saneTerms().forEach(x => {
     if(x && x.src && x.dst && out.indexOf(x.src) >= 0){
-      out = out.split(x.src).join(x.dst);
-      fixed.push({ from: x.src, to: x.dst, note: '术语表已统一' });
+      // 只替换括号外的词；括号内通常是原外文注释，保留原样，避免变成「中文（中文）」
+      const nxt = replaceTermOutsideParen(out, x.src, x.dst);
+      if(nxt !== out){ out = nxt; fixed.push({ from: x.src, to: x.dst, note: '术语表已统一' }); }
     }
   });
   return { out, fixed };
@@ -552,7 +554,8 @@ async function run(extOnly){
   let sys, user;
   if(extOnly){
     const lang = $('#lang').value || '（自动判断）';
-    const termTxt = TERMS.length ? TERMS.slice(0,300).map(t => t.src + ' → ' + t.dst + (t.note?'（'+t.note+'）':'')).join('\n') : '（未设术语库）';
+    const _stT = (typeof saneTerms === 'function') ? saneTerms() : TERMS;
+    const termTxt = _stT.length ? _stT.slice(0,300).map(t => t.src + ' → ' + t.dst + (t.note?'（'+t.note+'）':'')).join(String.fromCharCode(10)) : '（未设术语库）';
     sys = [
       fill(TPL.extRole, {lang}),
       '',
