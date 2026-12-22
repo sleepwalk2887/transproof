@@ -1,0 +1,55 @@
+// v4.63：术语脏数据隔离 + 括号内术语不替换（防止「人名反复插入」）
+const { chromium } = require('C:/Users/Andrew/.workbuddy/binaries/node/workspace/node_modules/playwright-core');
+const EDGE = 'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe';
+let pass = 0, fail = 0;
+function T(name, ok, extra){ if(ok){ pass++; console.log('  ok  ' + name); } else { fail++; console.log('  FAIL ' + name + (extra ? ' :: ' + extra : '')); } }
+(async () => {
+  const browser = await chromium.launch({ executablePath: EDGE, headless: true });
+  const page = await browser.newPage();
+  const errs = [];
+  page.on('pageerror', e => errs.push(String(e)));
+  await page.goto('http://127.0.0.1:8123/index.html');
+  await page.waitForTimeout(900);
+  const r = await page.evaluate(() => {
+    const out = {};
+    out.ver = APP_VERSION;
+    out.saneBadPunct = termIsSane({ src: '）', dst: '盐见孝也（Takaya Shiomi，1941' }) === false;
+    out.saneBadParens = termIsSane({ src: 'foo(', dst: '甲）' }) === false;
+    out.saneGood = termIsSane({ src: 'kōban', dst: '交番' }) === true;
+    const sr = sanitizeTerms([{ src: 'ok', dst: '好' }, { src: '）', dst: 'x' }]);
+    out.sanCount = sr.good.length === 1 && sr.bad.length === 1;
+    const saved = TERMS.slice();
+    let savedBad = TP_BAD_TERMS.slice();
+    TERMS = [{ src: 'kōban', dst: '交番', cat: '其他', note: '' }];
+    out.insideParens = termEnforce('交番（kōban）的社区警察').out === '交番（kōban）的社区警察';
+    out.outsideParens = termEnforce('kōban 的社区警察').out === '交番 的社区警察';
+    out.noDoubleAnnotation = termEnforce('交番（kōban）的社区警察').out === '交番（kōban）的社区警察';
+    TERMS = [{ src: '）', dst: '盐见孝也（Takaya Shiomi，1941', cat: '其他', note: '' }];
+    out.badIgnored = termEnforce('交番（kōban）的社区警察').out === '交番（kōban）的社区警察';
+    out.promptClean = !buildSystem().includes('盐见孝也（Takaya Shiomi，1941');
+    TERMS = saved;
+    TP_BAD_TERMS = [{ src: '）', dst: '盐见孝也（Takaya Shiomi，1941' }];
+    out.repair = repairBadTermText('交番（交番盐见孝也（Takaya Shiomi，1941的社区警察');
+    out.repairOK = out.repair === '交番的社区警察';
+    renderTerms();
+    const bn = document.querySelector('#termBadNotice');
+    out.noticeShow = !!bn && bn.style.display === 'block' && bn.textContent.includes('已自动隔离');
+    TP_BAD_TERMS = savedBad;
+    TERMS = saved;
+    return out;
+  });
+  T('版本 4.64.0', r.ver === '4.64.0', r.ver);
+  T('只有标点/括号不配对的术语被判为异常', r.saneBadPunct && r.saneBadParens && r.saneGood);
+  T('sanitizeTerms 分离好坏词条', r.sanCount);
+  T('termEnforce 不改括号内的原外文注释', r.insideParens);
+  T('termEnforce 仍替换括号外术语', r.outsideParens);
+  T('术语译文自带括注时不会重复追加', r.noDoubleAnnotation);
+  T('坏词条不参与 termEnforce、不注入提示词', r.badIgnored && r.promptClean);
+  T('旧译文里的坏替换可还原为正常文本', r.repairOK, r.repair);
+  T('设置页显示异常术语隔离提示', r.noticeShow);
+  T('测试全程 0 页面报错', errs.length === 0, errs.join(' | '));
+  await browser.close();
+  console.log('');
+  console.log(pass + ' passed, ' + fail + ' failed');
+  process.exit(fail ? 1 : 0);
+})();

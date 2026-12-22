@@ -46,7 +46,7 @@ function T(name, ok, extra){ if(ok){ pass++; console.log('  ok  ' + name); } els
     out.chipOnlyReal = out.chip.includes('误译 2') && !out.chip.includes('误译 3') && !out.chip.includes('误译 4');
     return out;
   });
-  T('版本 4.62.0', r.ver === '4.62.0', r.ver);
+  T('版本 4.64.0', r.ver === '4.64.0', r.ver);
   T('普通校对系统提示含批注真实性硬规矩', r.sysRule);
   T('校对模式不带译注/外文括注要求', r.proofNoNotes && r.proofNoStyle);
   T('普通翻译模式仍保留译文格式', r.normalHasFmt);

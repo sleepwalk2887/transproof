@@ -37,7 +37,7 @@ function T(name, ok, extra){ if(ok){ pass++; console.log('  ok  ' + name); } els
     out.snapNoXhtml = !!(idbSnap && idbSnap.files.tsSrc && idbSnap.files.tsSrc.chapters && idbSnap.files.tsSrc.chapters[0] && idbSnap.files.tsSrc.chapters[0]._xhtml === undefined);
     return out;
   });
-  T('版本 4.62.0', init.ver === '4.62.0', init.ver);
+  T('版本 4.64.0', init.ver === '4.64.0', init.ver);
   T('保险库接口就绪', init.hasVault);
   T('原文件写入 IndexedDB 成功', init.put === true);
   T('localStorage 任务快照已写', init.localSnap);
