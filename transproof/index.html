@@ -1461,7 +1461,7 @@ Entfremdung | 异化 | 马克思；与 Verfremdung「间离」区分"></textarea
         <div style="flex:0 0 230px"><label class="f">原文最大字数（翻译）</label><input id="maxInChars" type="number" value="80000" min="10000" step="10000"><div style="font-size:11px;color:var(--tx3);margin-top:3px">超过会被截断；实际能翻多长取决于模型上下文</div></div>
         <div style="flex:0 0 230px"><label class="f">单次最大输出 tokens</label><input id="maxTok" type="number" value="16000" min="512" step="512"><div style="font-size:11px;color:var(--tx3);margin-top:3px">不够会被截断。中文 1 字 ≈ 1.5 token</div></div>
         <div style="flex:0 0 190px"><label class="f">温度（越低越稳）</label><input id="temp" type="number" value="0.3" min="0" max="2" step="0.1"></div>
-        <div style="flex:0 0 190px"><label class="f">超时（秒）</label><input id="timeout" type="number" value="180" min="30" step="30"></div>
+        <div style="flex:0 0 190px"><label class="f" title="连续这么多秒没收到模型的新内容才算超时；只要持续返回内容，长回答不会被打断">无响应超时（秒）</label><input id="timeout" type="number" value="180" min="30" step="30"></div>
         <div style="flex:3;min-width:260px"><label class="f">结果推送 Webhook（可选 · 校对完成后 POST 结果到此地址）</label><input id="webhook" placeholder="https://你的服务器/接收接口"></div>
       </div>
 <div style="border-top:1px dashed var(--bd);margin:14px 0 0;padding-top:12px">
@@ -1996,6 +1996,7 @@ Entfremdung | 异化 | 马克思；与 Verfremdung「间离」区分"></textarea
           <tr><td><b>近期</b></td><td><b>进度待办书架</b>：开屏问候后逐本列出正在翻译的书，点一本就恢复扫描进度与断点直接续译；动画与开屏同款错峰入场</td><td>✅ 已上线（v4.65.0）</td></tr>
           <tr><td><b>近期</b></td><td><b>文件柜</b>：一本书一个文件夹，集中查看原文件副本、进度与缓存，可续译、备份导出/导入、改名、删除，还能一键清理临时缓存</td><td>✅ 已上线（v4.65.0）</td></tr>
           <tr><td><b>近期</b></td><td><b>译者注术语卡</b>：校对完成后自动列出术语四件套（名称 / 原文 / 是什么 / 中文语境），中文语境一致时自动省略，可单条或全部复制</td><td>✅ 已上线（v4.65.0）</td></tr>
+          <tr><td><b>近期</b></td><td><b>一校超时修复</b>：长回答改为「连续 N 秒没收到新内容」才超时，模型持续返回就一直等，不再被固定总时长误杀；真卡住会明确提示去设置调大「无响应超时」</td><td>✅ 已上线（v4.66.0）</td></tr>
                     <tr><td><b>云端版</b></td><td><b>改动留痕、可回溯</b>：每次重要校对留下不可篡改的备份点，谁改了什么、当时发生了什么都能查，不再靠猜</td><td>规划中</td></tr>
         </tbody>
       </table>
