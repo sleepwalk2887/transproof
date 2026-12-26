@@ -1,5 +1,5 @@
 // T-031 修复：维基查证「词不对题」→ 中文维基用中文译名搜 + 结果相关性校验
-const { chromium } = require('playwright');
+const { chromium } = require('C:/Users/Andrew/.workbuddy/binaries/node/workspace/node_modules/playwright-core');
 const BASE = 'http://127.0.0.1:8123/index.html';
 let pass = 0, fail = 0;
 function ok(name, cond){ if(cond){ pass++; console.log('  PASS ' + name); } else { fail++; console.log('  FAIL ' + name); } }

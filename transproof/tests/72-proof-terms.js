@@ -1,6 +1,6 @@
 // 72-proof-terms.js — 逐章校对 + 术语铁律 + 体检整合（v4.58.0）
 const path = require('path');
-const { chromium } = require('playwright');
+const { chromium } = require('C:/Users/Andrew/.workbuddy/binaries/node/workspace/node_modules/playwright-core');
 
 (async () => {
   let pass = 0, fail = 0;

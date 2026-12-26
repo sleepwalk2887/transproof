@@ -1,4 +1,4 @@
-const { chromium } = require('playwright');
+const { chromium } = require('C:/Users/Andrew/.workbuddy/binaries/node/workspace/node_modules/playwright-core');
 
 (async () => {
   const browser = await chromium.launch({ channel: 'msedge', headless: true });

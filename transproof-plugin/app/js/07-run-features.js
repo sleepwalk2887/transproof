@@ -641,6 +641,8 @@ async function run(extOnly){
       }
     }
     saveTask();
+    // v4.65：校对完成后生成「译者注 · 术语」卡片（本地解析术语/词库，零额外调用）
+    try{ if(typeof TranslatorNotes !== 'undefined') TranslatorNotes.render({ proof:_ft, src:$('#src').value, dst:dst }); }catch(e){}
     if(typeof syncOutView === 'function') syncOutView(); // v4.30.0：亮出「📄 文档 / 📊 三栏对照」切换条
     const tokTxt = usage
       ? '输入 ' + fmt(usage.prompt_tokens||0) + ' + 输出 ' + fmt(usage.completion_tokens||0) + ' = ' + fmt(usage.total_tokens||0) + ' tokens'
@@ -759,6 +761,7 @@ async function continueRun(){
     renderPostBar();
     syncToProject(full2, $('#dst').value);
     saveTask();
+    try{ if(typeof TranslatorNotes !== 'undefined') TranslatorNotes.render({ proof:LAST_OUT, src:$('#src').value, dst:$('#dst').value }); }catch(e){}
     $('#outHint').textContent = '完成（续写）· ' + new Date().toLocaleTimeString('zh-CN');
   }catch(err){
     hideProgress();

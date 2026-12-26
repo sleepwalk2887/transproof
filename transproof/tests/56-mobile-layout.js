@@ -36,7 +36,7 @@ function T(name, ok){ if(ok){ pass++; console.log('  ok  ' + name); } else { fai
   T('输入框 16px 防 iOS 缩放', api.hasFont16);
   T('底部安全区适配 (safe-area)', api.hasSafeArea);
   T('弹层贴屏 (modal box 16px)', api.hasModalBox);
-  T('页签按钮 8 个', api.navBtns === 8);
+  T('页签按钮 10 个', api.navBtns === 10);
   T('旧锚点 #btn-pnoun 未动', api.hasBtnPnoun);
   T('旧锚点 #ao-pnoun 未动', api.hasAoPnoun);
   T('反馈按钮 #btn-fb 在', api.hasBtnFb);
