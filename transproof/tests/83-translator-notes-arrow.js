@@ -66,7 +66,7 @@ function T(name, ok, extra){ if(ok){ pass++; console.log('  ok  ' + name); } els
     };
   });
 
-  T('版本 4.69.0', res.ver === '4.69.0', res.ver);
+  T('版本 4.70.0', res.ver === '4.70.0', res.ver);
   T('解析三条箭头译者注', res.names.length === 3 && res.names[0] === '唐纳德·里奇' && res.names[1] === '釜崎' && res.names[2] === '《蟹工船》', JSON.stringify(res.names));
   T('原文与生卒年/年份分开保留', res.origs[0] === 'Donald Richie' && res.metas[0] === '1924-2013' && res.metas[2] === '1929', JSON.stringify({ o: res.origs, m: res.metas }));
   T('人物格式正确', res.lines[0] === '唐纳德·里奇 →（Donald Richie，1924-2013）：美国作家、日本电影研究专家，长期旅居日本。', res.lines[0]);

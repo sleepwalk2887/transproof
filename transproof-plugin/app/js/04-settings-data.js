@@ -18,6 +18,8 @@ function fillCfg(){
   $('#auditModel').value = CFG.auditModel || '';
   $('#keyWarn').style.display = CFG.apiKey ? 'none' : 'block';
   updateDot();
+  renderModelOptions();
+  autoRefreshModelsIfStale();
 }
 const PROVIDERS = [
   /* 国内主流（可直连）——base URL 均为官方 OpenAI 兼容端点，模型名可手改 */
@@ -48,6 +50,178 @@ const PROVIDERS = [
   {g:'聚合 / 本地', url:'https://openrouter.ai/api/v1', model:'deepseek/deepseek-chat', label:'OpenRouter（一个 Key 用各家）'},
   {g:'聚合 / 本地', url:'http://localhost:11434/v1', model:'qwen3:8b', label:'Ollama 本地（Key 随意填）'}
 ];
+/* v4.70.0 模型列表自动更新：向服务商查询当前模型，缓存 24 小时；获取失败时回退到缓存/内置清单/手填 */
+const LS_MODELS = 'tp.models';
+const MODEL_TTL_MS = 24 * 3600 * 1000;
+const _MODEL_NON_CHAT_RE = /(embedding|embed|bge-|m3e|tts|whisper|speech|transcrib|moderation|rerank|dall-e|sora|stable-diffusion|seedream|kolors|flux|audio|realtime)/i;
+let _MODEL_AUTO_DONE = false;
+function _modelUrl(u){ return String(u || '').trim().replace(/\/+$/, ''); }
+function _modelProviderKind(baseUrl){
+  var u = String(baseUrl || '').toLowerCase();
+  if(u.indexOf('localhost:11434') >= 0 || u.indexOf('127.0.0.1:11434') >= 0) return 'ollama';
+  if(u.indexOf('generativelanguage.googleapis.com') >= 0) return 'gemini';
+  if(u.indexOf('api.anthropic.com') >= 0) return 'anthropic';
+  return 'openai';
+}
+function filterChatModels(ids){
+  var seen = {}, all = [], good = [];
+  (Array.isArray(ids) ? ids : []).forEach(function(x){
+    var id = String(x || '').trim().replace(/^models\//, '');
+    if(!id || seen[id]) return;
+    seen[id] = 1; all.push(id);
+    if(!_MODEL_NON_CHAT_RE.test(id)) good.push(id);
+  });
+  return good.length ? good : all;
+}
+function parseModelIds(json, kind){
+  var arr = [];
+  if(kind === 'gemini'){
+    ((json && json.models) || []).forEach(function(m){
+      if(m && m.name && (!Array.isArray(m.supportedGenerationMethods) || m.supportedGenerationMethods.indexOf('generateContent') >= 0)) arr.push(m.name);
+    });
+  } else if(kind === 'ollama'){
+    ((json && json.models) || []).forEach(function(m){ if(m && (m.name || m.model)) arr.push(m.name || m.model); });
+  } else {
+    ((json && json.data) || []).forEach(function(m){ if(m && m.id) arr.push(m.id); });
+  }
+  return filterChatModels(arr);
+}
+function _modelRecommended(baseUrl){
+  var nb = _modelUrl(baseUrl).toLowerCase(), out = [], seen = {};
+  PROVIDERS.forEach(function(p){
+    if(_modelUrl(p.url).toLowerCase() === nb && !seen[p.model]){ seen[p.model] = 1; out.push(p.model); }
+  });
+  return out;
+}
+function sortModelIds(ids, baseUrl){
+  var rank = {}, rec = _modelRecommended(baseUrl);
+  rec.forEach(function(x, i){ rank[x] = i; });
+  return filterChatModels(ids).slice().sort(function(a, b){
+    var ra = Object.prototype.hasOwnProperty.call(rank, a) ? rank[a] : 9999;
+    var rb = Object.prototype.hasOwnProperty.call(rank, b) ? rank[b] : 9999;
+    if(ra !== rb) return ra - rb;
+    return String(a).localeCompare(String(b));
+  });
+}
+function modelCacheAll(){
+  var c = load(LS_MODELS, {});
+  return (c && typeof c === 'object' && !Array.isArray(c)) ? c : {};
+}
+function cachedModelRecord(baseUrl){
+  var r = modelCacheAll()[_modelUrl(baseUrl)];
+  if(!r || !Array.isArray(r.models)) return null;
+  return r;
+}
+function availableModelsFor(baseUrl){
+  var rec = cachedModelRecord(baseUrl);
+  var list = (rec ? rec.models : []).concat(_modelRecommended(baseUrl));
+  return sortModelIds(list, baseUrl);
+}
+async function fetchProviderModels(baseUrl, apiKey, fetchImpl){
+  var base = _modelUrl(baseUrl);
+  var key = String(apiKey || '').trim();
+  if(!base) throw new Error('请先填写接口地址');
+  if(!key) throw new Error('请先填写 API Key');
+  var kind = _modelProviderKind(base), url = base, init = { method:'GET', headers:{} };
+  if(kind === 'ollama'){
+    url = base.replace(/\/v1$/, '') + '/api/tags';
+  } else if(kind === 'gemini'){
+    url = base.replace(/\/openai$/, '') + '/models?key=' + encodeURIComponent(key);
+  } else if(kind === 'anthropic'){
+    url = base + '/models';
+    init.headers['x-api-key'] = key;
+    init.headers['anthropic-version'] = '2023-06-01';
+  } else {
+    url = base + '/models';
+    init.headers['Authorization'] = 'Bearer ' + key;
+  }
+  var ctrl = (typeof AbortController !== 'undefined') ? new AbortController() : null;
+  if(ctrl){ init.signal = ctrl.signal; }
+  var timer = ctrl ? setTimeout(function(){ try{ ctrl.abort(); }catch(e){} }, 15000) : null;
+  var r;
+  try{
+    r = await (fetchImpl || fetch)(url, init);
+  }catch(e){
+    if(e && e.name === 'AbortError') throw new Error('请求超时（15 秒）');
+    throw new Error('网络请求失败：' + (e && e.message ? e.message : e));
+  } finally {
+    if(timer) clearTimeout(timer);
+  }
+  if(!r || !r.ok){
+    var t = '';
+    try{ t = await r.text(); }catch(e){}
+    throw new Error('HTTP ' + (r ? r.status : '?') + (t ? ' — ' + String(t).slice(0,120) : ''));
+  }
+  var j;
+  try{ j = await r.json(); }catch(e){ throw new Error('服务商返回的不是有效 JSON'); }
+  return sortModelIds(parseModelIds(j, kind), base);
+}
+function _fmtModelTime(ts){
+  var d = new Date(ts);
+  function p(n){ return (n < 10 ? '0' : '') + n; }
+  return p(d.getMonth()+1) + '-' + p(d.getDate()) + ' ' + p(d.getHours()) + ':' + p(d.getMinutes());
+}
+function renderModelOptions(){
+  var sel = $('#model-pick'); if(!sel) return;
+  var base = ($('#baseUrl') && $('#baseUrl').value.trim()) || (CFG.baseUrl || '');
+  var cur = ($('#model') && $('#model').value.trim()) || '';
+  var list = availableModelsFor(base);
+  if(cur && list.indexOf(cur) < 0) list = [cur].concat(list);
+  sel.innerHTML = '';
+  var o0 = document.createElement('option');
+  o0.value = '';
+  o0.textContent = list.length ? ('从列表选择模型（共 ' + list.length + ' 个）') : '暂无列表 · 点「刷新模型列表」获取';
+  sel.appendChild(o0);
+  list.forEach(function(m){
+    var o = document.createElement('option');
+    o.value = m; o.textContent = m;
+    if(m === cur) o.selected = true;
+    sel.appendChild(o);
+  });
+  var msg = $('#modelMsg');
+  if(msg){
+    var rec = cachedModelRecord(base);
+    msg.style.color = 'var(--tx3)';
+    msg.textContent = rec ? ('已缓存 ' + rec.models.length + ' 个模型 · 更新于 ' + _fmtModelTime(rec.updatedAt))
+                          : '点「刷新模型列表」获取服务商最新模型；也可以直接手填';
+  }
+}
+async function refreshModelListForSettings(opts){
+  opts = opts || {};
+  var base = $('#baseUrl') ? $('#baseUrl').value.trim() : (CFG.baseUrl || '');
+  var key = $('#apiKey') ? $('#apiKey').value.trim() : (CFG.apiKey || '');
+  var btn = $('#btn-refresh-models'), msg = $('#modelMsg');
+  if(btn){ btn.disabled = true; btn.textContent = '刷新中…'; }
+  try{
+    var models = await fetchProviderModels(base, key, opts.fetchImpl);
+    if(!models.length) throw new Error('服务商返回了空列表');
+    var all = modelCacheAll();
+    var rec = { models: models, updatedAt: Date.now(), baseUrl: _modelUrl(base) };
+    all[_modelUrl(base)] = rec;
+    save(LS_MODELS, all);
+    renderModelOptions();
+    if(msg){ msg.style.color = 'var(--ok)'; msg.textContent = '✓ 已获取 ' + models.length + ' 个模型 · ' + _fmtModelTime(rec.updatedAt); }
+    var modelEl = $('#model');
+    if(modelEl && !modelEl.value.trim() && models.length){ modelEl.value = models[0]; renderModelOptions(); if(msg){ msg.style.color = 'var(--ok)'; msg.textContent = '✓ 已获取 ' + models.length + ' 个模型 · ' + _fmtModelTime(rec.updatedAt); } }
+    return rec;
+  }catch(err){
+    if(msg){ msg.style.color = 'var(--err)'; msg.textContent = '获取失败：' + (err && err.message ? err.message : err) + '（仍可用已有列表或直接手填模型名）'; }
+    throw err;
+  }finally{
+    if(btn){ btn.disabled = false; btn.textContent = '🔄 刷新模型列表'; }
+  }
+}
+function autoRefreshModelsIfStale(){
+  if(_MODEL_AUTO_DONE) return;
+  _MODEL_AUTO_DONE = true;
+  var base = $('#baseUrl') ? $('#baseUrl').value.trim() : '';
+  var key = $('#apiKey') ? $('#apiKey').value.trim() : '';
+  if(!base || !key) return;
+  var rec = cachedModelRecord(base);
+  // 首次没有缓存时不主动联网（用户点刷新按钮才请求服务商）；有缓存后才按 24 小时自动续期
+  if(!rec || (Date.now() - Number(rec.updatedAt || 0)) < MODEL_TTL_MS) return;
+  setTimeout(function(){ refreshModelListForSettings().catch(function(){}); }, 800);
+}
 /* v4.23.0：下拉按 PROVIDERS 分组动态生成，末尾固定「自定义」项。
    custom 的 value 必须是字面 'custom'——4.22.0 前是 'custom|custom|…'，导致
    onchange 的 v==='custom' 永假（选自定义会把接口地址/模型名覆盖成字面 custom）、
@@ -98,8 +272,11 @@ $('#provider').onchange = e => {
   const v = e.target.value;
   if(v === 'custom') return;
   const [url, model] = v.split('|');
-  $('#baseUrl').value = url; $('#model').value = model;
+  $('#baseUrl').value = url; $('#model').value = model; renderModelOptions();
 };
+$('#baseUrl').onchange = renderModelOptions;
+$('#model-pick').onchange = e => { if(e.target.value) $('#model').value = e.target.value; };
+$('#btn-refresh-models').onclick = () => { refreshModelListForSettings().catch(function(){}); };
 $('#btn-save').onclick = () => {
   CFG = {
     baseUrl: $('#baseUrl').value.trim().replace(/\/+$/, ''),
