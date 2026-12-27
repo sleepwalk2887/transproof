@@ -1,9 +1,9 @@
 /* ═══════════════════════════════════════════════════════════════
-   v4.65.0 译者注 · 术语卡片（校对完成后直接出现在结果框中）
-   - 从校对输出（「术语与争议点」「术语总览」「注释建议」）解析词条
+   v4.69.0 译者注（校对完成后直接出现在结果框中）
+   - 从校对输出（「术语与争议点」「术语总览」「注释建议」）解析词条与注释
    - 合并本地已批准专有译词库 + 术语库中出现在原文里的词条
-   - 统一成四项：名称 / 原文 / 是什么 / 中文语境（与「是什么」重复或译名即原文时省略）
-   - 每条可选择、单独复制或全部复制，零额外模型调用
+   - 每条按「名称 →（原文，生卒年/年份/必要限定）：是什么」显示
+   - 中文语境与释义重复时省略；每条可直接选中、单独复制或全部复制
    ═══════════════════════════════════════════════════════════════ */
 (function(){
   var LS_TN = 'tp.tnotes';
@@ -33,6 +33,40 @@
     return zh;
   }
   function _hasCJK(s){ return /[\u3400-\u9fff]/.test(s || ''); }
+  function _stripNotePrefix(s){
+    return _clean(s).replace(/^(?:[①-⑳]|\d+[.、）)])\s*/, '');
+  }
+  function _splitOrigMeta(content){
+    content = _clean(content || '');
+    if(!content) return { orig: '', meta: '' };
+    var re = /^(.*?)[，,]\s*((?:约)?\d{3,4}(?:\s*[-—–~～]\s*\d{2,4})?\s*(?:年|年代)?.*)$/;
+    var m = re.exec(content);
+    if(m && m[1].trim()) return { orig: m[1].trim(), meta: m[2].trim() };
+    return { orig: content, meta: '' };
+  }
+  function _pushArrowNote(raw, items, seen){
+    var s = _stripNotePrefix(raw);
+    var pos = s.indexOf('→'), arrowLen = 1;
+    if(pos < 0){ pos = s.indexOf('->'); arrowLen = 2; }
+    if(pos < 0) return null;
+    var name = _clean(s.slice(0, pos)).replace(/^[「『“"]|[」』”"]$/g, '');
+    if(!name || name.length > 80) return null;
+    var rest = s.slice(pos + arrowLen).trim();
+    var content = '', desc = '';
+    var m = /^[（(]\s*([\s\S]*?)\s*[）)]\s*[:：]?\s*([\s\S]*)$/.exec(rest);
+    if(!m) m = /^([^：:（(]{1,100})[）)]\s*[:：]?\s*([\s\S]*)$/.exec(rest);
+    if(m){ content = _clean(m[1]); desc = _clean(m[2]); }
+    else { desc = _clean(rest).replace(/^[:：]\s*/, ''); }
+    if(!desc) return null;
+    var parts = _splitOrigMeta(content);
+    var orig = parts.orig || '', meta = parts.meta || '';
+    var key = _normKey(orig || name) + '|' + _normKey(name);
+    if(seen[key]) return null;
+    seen[key] = 1;
+    var it = { name: _clip(name, 60), orig: _clip(orig, 80), meta: _clip(meta, 60), what: _clip(desc, 300), zh: '' };
+    items.push(it);
+    return it;
+  }
 
   function _sections(md){
     var lines = String(md || '').replace(/\r/g, '').split('\n');
@@ -118,7 +152,7 @@
     var key = _normKey(orig) + '|' + _normKey(name);
     if(seen[key]) return;
     seen[key] = 1;
-    items.push({ name: _clip(name, 60), orig: _clip(orig, 80), what: what, zh: _clip(zh, 240) });
+    items.push({ name: _clip(name, 60), orig: _clip(orig, 80), meta: '', what: what, zh: _clip(zh, 240) });
   }
 
   function _parseTermSection(sec, items, seen){
@@ -139,7 +173,7 @@
       if(seen[key]) continue;
       seen[key] = 1;
       var extra = cells.slice(2).filter(Boolean).join('；');
-      items.push({ name: name, orig: orig, what: _clip(extra || ('术语/专名，原文为「' + orig + '」，本段译作「' + name + '」。'), 260), zh: '' });
+      items.push({ name: name, orig: orig, meta: '', what: _clip(extra || ('原文「' + orig + '」在本段译作「' + name + '」。'), 260), zh: '' });
     }
     // 2) 词条块：· 词条：xxx / 词源 / 现有译法 / 辨析 / 本语境推荐
     var blocks = [], cur = null;
@@ -168,7 +202,24 @@
   }
 
   function _parseNoteSection(sec, items, seen){
-    var txt = sec.lines.join('\n');
+    var lines = (sec && sec.lines) ? sec.lines : [];
+    var cur = null;
+    for(var li = 0; li < lines.length; li++){
+      var raw = lines[li];
+      var s = _stripNotePrefix(raw);
+      if(!s){ cur = null; continue; }
+      if(/^(?:无需加注|无需加注。|无。?|无)$/.test(s)) continue;
+      if(s.indexOf('→') >= 0 || s.indexOf('->') >= 0){
+        cur = _pushArrowNote(raw, items, seen);
+        if(items.length >= MAX_ITEMS) return;
+      } else if(cur && !/^\s*#{1,4}\s/.test(raw)){
+        if(s.length <= 200) cur.what = _clip((cur.what || '') + (cur.what ? ' ' : '') + s, 300);
+      } else {
+        cur = null;
+      }
+    }
+    // 兼容旧格式：「X」译为「Y」……
+    var txt = lines.filter(function(l){ return !/[→]|->/.test(l); }).join('\n');
     var re = /[「『“"]([^」』”"]{1,60})[」』”"]\s*(?:译为|译作|可译为)\s*[「『“"]([^」』”"]{1,40})[」』”"]\s*[，,：:]?\s*([^\n①-⑩]{0,200})/g;
     var m;
     while((m = re.exec(txt))){
@@ -177,7 +228,7 @@
       var key = _normKey(orig) + '|' + _normKey(name);
       if(seen[key]) continue;
       seen[key] = 1;
-      items.push({ name: _clip(name, 60), orig: _clip(orig, 80), what: _clip('原文「' + orig + '」在本文中译作「' + name + '」' + (why ? '，' + why : '。'), 240), zh: '' });
+      items.push({ name: _clip(name, 60), orig: _clip(orig, 80), meta: '', what: _clip('原文「' + orig + '」在本文中译作「' + name + '」' + (why ? '，' + why : '。'), 240), zh: '' });
     }
   }
 
@@ -197,10 +248,10 @@
         var key = _normKey(orig) + '|' + _normKey(name);
         if(seen[key]) continue;
         seen[key] = 1;
-        var note = _clean(t.note || '');
+        var note = _clean(t.brief || t.note || '');
         var type = _clean(t.type || '');
-        var what = (type ? type + '：' : '') + (note || ('专有译名／术语，原文为「' + orig + '」，在本段译作「' + name + '」。'));
-        items.push({ name: _clip(name, 60), orig: _clip(orig, 80), what: _clip(what, 260), zh: '' });
+        var what = note || (type ? type + '，原文「' + orig + '」在本段译作「' + name + '」。' : '原文「' + orig + '」在本段译作「' + name + '」。');
+        items.push({ name: _clip(name, 60), orig: _clip(orig, 80), meta: '', what: _clip(what, 260), zh: '' });
         if(items.length >= MAX_ITEMS) return;
       }
     }catch(e){}
@@ -216,8 +267,8 @@
         if(seen[key2]) continue;
         seen[key2] = 1;
         var nt = _clean(tm.note || ''), ct = _clean(tm.cat || '');
-        var what2 = (ct ? ct + '：' : '') + (nt || ('术语，原文「' + orig2 + '」在本段统一译为「' + name2 + '」。'));
-        items.push({ name: _clip(name2, 60), orig: _clip(orig2, 80), what: _clip(what2, 260), zh: '' });
+        var what2 = nt || (ct ? ct + '术语' : '原文「' + orig2 + '」在本段统一译为「' + name2 + '」。');
+        items.push({ name: _clip(name2, 60), orig: _clip(orig2, 80), meta: '', what: _clip(what2, 260), zh: '' });
       }
     }catch(e){}
   }
@@ -245,17 +296,37 @@
     return items.slice(0, MAX_ITEMS);
   }
 
-  function formatItem(it){
-    var lines = [];
-    lines.push('名称：' + (it.name || ''));
-    lines.push('原文：' + (it.orig || ''));
-    lines.push('是什么：' + (it.what || ''));
+  function _descText(it){
+    it = it || {};
+    var what = _clean(it.what || '');
     var zh = _zhText(it);
-    // 中文语境与其一致（或等同于名称/原文）时不体现
-    if(zh){
-      lines.push('中文语境：' + zh);
+    if(zh && _normKey(zh) !== _normKey(what)){
+      if(what && !/[。！？；;]$/.test(what)) what += '；';
+      what += zh;
     }
-    return lines.join('\n');
+    return what;
+  }
+  function formatItem(it){
+    it = it || {};
+    var name = _clean(it.name || '');
+    var orig = _clean(it.orig || '');
+    var meta = _clean(it.meta || '');
+    if(orig && !meta){
+      var sp = _splitOrigMeta(orig);
+      orig = sp.orig;
+      meta = sp.meta;
+    }
+    var inside = orig;
+    if(meta) inside = inside ? inside + '，' + meta : meta;
+    var desc = _descText(it);
+    if(inside) return name + ' →（' + inside + '）：' + desc;
+    return name + '：' + desc;
+  }
+  function _itemHtml(it, i){
+    return '<div class="tn-item" data-i="' + i + '" tabindex="0">' +
+      '<div class="tn-body"><div class="tn-note">' + esc(formatItem(it)) + '</div></div>' +
+      '<button class="btn gray sm tn-copy" data-ci="' + i + '">复制</button>' +
+    '</div>';
   }
 
   function _copy(text){
@@ -292,24 +363,11 @@
     box = _ensureBox(out);
     box.innerHTML =
       '<div class="tn-head">' +
-        '<span class="tn-title">📝 译者注 · 术语 <span class="tn-count">' + items.length + ' 条</span></span>' +
-        '<span class="tn-hint">点条目可选中；每条可单独复制</span>' +
+        '<span class="tn-title">📝 译者注 <span class="tn-count">' + items.length + ' 条</span></span>' +
+        '<span class="tn-hint">正文可选中复制；也可点选条目后批量复制</span>' +
         '<span class="tn-btns"><button class="btn gray sm" id="tn-copy-sel">复制选中</button><button class="btn pri sm" id="tn-copy-all">复制全部</button></span>' +
       '</div>' +
-      '<div class="tn-list">' +
-        items.map(function(it, i){
-          var zh = _zhText(it);
-          var showZh = !!zh;
-          return '<div class="tn-item" data-i="' + i + '" tabindex="0">' +
-            '<div class="tn-body">' +
-              '<div class="tn-row"><span class="tn-k">名称</span><b class="tn-name">' + esc(it.name) + '</b><span class="tn-orig">原文：<code>' + esc(it.orig) + '</code></span></div>' +
-              '<div class="tn-row"><span class="tn-k">是什么</span><span>' + esc(it.what) + '</span></div>' +
-              (showZh ? '<div class="tn-row"><span class="tn-k">中文语境</span><span>' + esc(zh) + '</span></div>' : '') +
-            '</div>' +
-            '<button class="btn gray sm tn-copy" data-ci="' + i + '">复制</button>' +
-          '</div>';
-        }).join('') +
-      '</div>';
+      '<div class="tn-list">' + items.map(_itemHtml).join('') + '</div>';
     function bind(){
       box.querySelectorAll('.tn-item').forEach(function(el){
         el.onclick = function(e){
@@ -351,17 +409,9 @@
     if(!items.length){ var ob = out.querySelector('#tn-box'); if(ob) ob.remove(); return []; }
     var box = _ensureBox(out);
     box.innerHTML =
-      '<div class="tn-head"><span class="tn-title">📝 译者注 · 术语 <span class="tn-count">' + items.length + ' 条</span></span>' +
-      '<span class="tn-hint">上次校对生成</span><span class="tn-btns"><button class="btn gray sm" id="tn-copy-sel">复制选中</button><button class="btn pri sm" id="tn-copy-all">复制全部</button></span></div>' +
-      '<div class="tn-list">' + items.map(function(it, i){
-        var zh = _zhText(it);
-        var showZh = !!zh;
-        return '<div class="tn-item" data-i="' + i + '" tabindex="0"><div class="tn-body">' +
-          '<div class="tn-row"><span class="tn-k">名称</span><b class="tn-name">' + esc(it.name) + '</b><span class="tn-orig">原文：<code>' + esc(it.orig) + '</code></span></div>' +
-          '<div class="tn-row"><span class="tn-k">是什么</span><span>' + esc(it.what) + '</span></div>' +
-          (showZh ? '<div class="tn-row"><span class="tn-k">中文语境</span><span>' + esc(zh) + '</span></div>' : '') +
-          '</div><button class="btn gray sm tn-copy" data-ci="' + i + '">复制</button></div>';
-      }).join('') + '</div>';
+      '<div class="tn-head"><span class="tn-title">📝 译者注 <span class="tn-count">' + items.length + ' 条</span></span>' +
+      '<span class="tn-hint">上次校对生成；正文可选中复制</span><span class="tn-btns"><button class="btn gray sm" id="tn-copy-sel">复制选中</button><button class="btn pri sm" id="tn-copy-all">复制全部</button></span></div>' +
+      '<div class="tn-list">' + items.map(_itemHtml).join('') + '</div>';
     box.querySelectorAll('.tn-item').forEach(function(el){
       el.onclick = function(e){ if(e.target && e.target.closest && e.target.closest('.tn-copy')) return; el.classList.toggle('sel'); };
     });
@@ -390,7 +440,7 @@
   function toMarkdown(list){
     list = list || lastItems || [];
     if(!list.length) return '';
-    return '## 译者注 · 术语\n\n' + list.map(formatItem).join('\n\n');
+    return '## 译者注\n\n' + list.map(formatItem).join('\n\n');
   }
   window.TranslatorNotes = { render: render, restore: restore, parse: parse, current: current, toMarkdown: toMarkdown, formatItem: formatItem, copyAll: function(){ var box = document.getElementById('tn-box'); if(box){ var b = box.querySelector('#tn-copy-all'); if(b) b.click(); } } };
 })();

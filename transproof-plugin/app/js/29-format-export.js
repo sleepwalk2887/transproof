@@ -1254,7 +1254,7 @@ function fmtWorkspaceSections(where){
           const mdNotes = (typeof TranslatorNotes.toMarkdown === 'function') ? TranslatorNotes.toMarkdown(notes) : '';
           if(mdNotes.trim()){
             list.push({
-              title: '译者注 · 术语（' + notes.length + ' 条）',
+              title: '译者注（' + notes.length + ' 条）',
               content: mdNotes.trim(),
               checked: true,
               notes: true

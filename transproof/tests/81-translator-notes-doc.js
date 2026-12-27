@@ -62,12 +62,12 @@ function T(name, ok, extra){ if(ok){ pass++; console.log('  ok  ' + name); } els
     };
   });
 
-  T('输出与文档中自动出现译者注节', res.nSections >= 2 && /译者注 · 术语（2 条）/.test(res.noteTitle), JSON.stringify({ n: res.nSections, t: res.noteTitle }));
-  T('译者注内容含名称/原文/是什么/中文语境', /名称：表征/.test(res.noteContent) && /原文：representation/.test(res.noteContent) && /是什么：/.test(res.noteContent) && /中文语境：/.test(res.noteContent), res.noteContent);
-  T('中文语境与名称一致时省略', res.itemSame.indexOf('中文语境：') < 0, res.itemSame);
-  T('中文语境有额外解释时保留', res.itemDiff.indexOf('中文语境：在本语境中译为「表征」：强调中介性') >= 0, res.itemDiff);
-  T('输出弹窗列出译者注节且默认勾选', res.modalOpen && res.noteChecked && res.labels.some(function(x){ return /译者注 · 术语（2 条）/.test(x); }), JSON.stringify(res.labels));
-  T('导出 Markdown 包含译者注节', !!(res.md && res.md.n === '带译者注的校对稿.md' && res.md.c.indexOf('## 译者注 · 术语') >= 0 && res.md.c.indexOf('名称：表征') >= 0), JSON.stringify(res.md));
+  T('输出与文档中自动出现译者注节', res.nSections >= 2 && /译者注（2 条）/.test(res.noteTitle), JSON.stringify({ n: res.nSections, t: res.noteTitle }));
+  T('译者注内容为箭头格式且保留中文语境', /表征 →（representation）：/.test(res.noteContent) && /强调概念的中介性/.test(res.noteContent), res.noteContent);
+  T('中文语境与名称一致时省略', res.itemSame === '旧金山 →（San Francisco）：美国加州城市' && res.itemSame.indexOf('中文语境') < 0, res.itemSame);
+  T('中文语境有额外解释时保留', res.itemDiff.indexOf('强调中介性') >= 0 && res.itemDiff.indexOf('表征 →（representation）：术语') === 0, res.itemDiff);
+  T('输出弹窗列出译者注节且默认勾选', res.modalOpen && res.noteChecked && res.labels.some(function(x){ return /译者注（2 条）/.test(x); }), JSON.stringify(res.labels));
+  T('导出 Markdown 包含箭头译者注', !!(res.md && res.md.n === '带译者注的校对稿.md' && res.md.c.indexOf('## 译者注') >= 0 && res.md.c.indexOf('表征 →（representation）：') >= 0 && res.md.c.indexOf('名称：表征') < 0), JSON.stringify(res.md));
   T('页面全程无 JS 报错', errs.length === 0, errs.join(' | ').slice(0, 200));
   console.log(`PASS=${pass} FAIL=${fail}`);
   await browser.close();

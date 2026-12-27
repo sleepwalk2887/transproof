@@ -71,7 +71,7 @@ function T(name, ok, extra){ if(ok){ pass++; console.log('  ok  '+name); } else 
   T('Markdown 按钮共用同一弹窗', res.mdOpen);
   T('翻译区套模板入口共用弹窗', res.transOpen && res.transSecs===2 && res.transChecked===1 && res.transCoreLabel.indexOf('仅译文正文')>=0, JSON.stringify({o:res.transOpen,s:res.transSecs,c:res.transChecked,l:res.transCoreLabel}));
   T('文件名非法字符清理', res.badName==='a_b_c_d.docx', res.badName);
-  T('版本 4.68.0', res.ver==='4.68.0', res.ver);
+  T('版本 4.69.0', res.ver==='4.69.0', res.ver);
   T('页面无 JS 报错', errs.length===0, errs.join(' | '));
   console.log('通过: '+pass+'  失败: '+fail);
   await browser.close();

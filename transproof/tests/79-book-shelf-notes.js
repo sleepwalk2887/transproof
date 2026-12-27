@@ -22,7 +22,7 @@ function T(name, ok, extra){ if(ok){ pass++; console.log('  ok  ' + name); } els
       hasStore: typeof dockExportAll === 'function' && typeof dockImportBundle === 'function' && typeof storeClearTemp === 'function'
     };
   });
-  T('版本 4.68.0', init.ver === '4.68.0', init.ver);
+  T('版本 4.69.0', init.ver === '4.69.0', init.ver);
   T('译者注接口就绪', init.hasNotes);
   T('书架/文件柜接口就绪', init.hasDock);
   T('备份导入与缓存清理接口就绪', init.hasStore);
@@ -40,14 +40,14 @@ function T(name, ok, extra){ if(ok){ pass++; console.log('  ok  ' + name); } els
       names: items.map(x => x.name),
       rows: box ? box.querySelectorAll('.tn-item').length : 0,
       copy: box ? box.querySelectorAll('.tn-copy').length : 0,
-      hasFields: box ? (box.textContent.indexOf('名称') >= 0 && box.textContent.indexOf('原文') >= 0 && box.textContent.indexOf('是什么') >= 0) : false
+      hasFields: box ? (box.textContent.indexOf('→（') >= 0 && box.textContent.indexOf('representation') >= 0 && box.textContent.indexOf('名称') < 0) : false
     };
   });
   T('术语解析出 2 条', notes.n === 2, JSON.stringify(notes.names));
   T('术语名称正确', notes.names.indexOf('表征') >= 0 && notes.names.indexOf('能动性') >= 0);
   T('结果框渲染 2 张术语卡', notes.rows === 2);
   T('每张卡有复制按钮', notes.copy === 2);
-  T('卡片含 名称/原文/是什么', notes.hasFields);
+  T('卡片按箭头格式含原文与释义', notes.hasFields);
 
   // 造一个任务，保存后应自动进入书架与文件柜
   const made = await page.evaluate(async () => {
