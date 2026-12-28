@@ -60,7 +60,7 @@ function T(name, ok, extra){ if(ok){ pass++; console.log('  ok  ' + name); } els
     };
   });
 
-  T('版本 4.73.0', res.ver === '4.73.0', res.ver);
+  T('版本 4.74.0', res.ver === '4.74.0', res.ver);
   T('有推荐译注时译者注与推荐译注完全同一份', res.n === 3 && res.names.join('|') === '唐纳德·里奇|釜崎|《蟹工船》', JSON.stringify({ n: res.n, names: res.names }));
   T('推荐译注的原文、生卒年/年份与说明搬入箭头格式', res.lines[0] === '唐纳德·里奇 →（Donald Richie，1924-2013）：美国作家、日本电影研究专家，长期旅居日本' && res.lines[1] === '釜崎 →（Kamagasaki）：大阪日结劳工聚居区，1960年代改名“爱邻”' && res.lines[2] === '《蟹工船》 →（Kanikōsen / The Crab Cannery Ship，1929）：小林多喜二的无产阶级小说', JSON.stringify(res.lines));
   T('结果框直接显示与推荐译注一致的译文', res.shown.length === 3 && res.shown.join('|') === res.lines.join('|'), JSON.stringify(res.shown));

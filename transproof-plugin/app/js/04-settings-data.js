@@ -1,9 +1,5 @@
 /* ═══════════ 设置页 ═══════════ */
 function fillCfg(){
-  // 比对时双向去掉尾部 /（Gemini 等以 / 结尾的端点保存时会被 btn-save 剥掉，不归一化会误判成自定义）
-  const nb = String(CFG.baseUrl || '').replace(/\/+$/, '');
-  const p = PROVIDERS.find(x => x.url.replace(/\/+$/, '') === nb && x.model === CFG.model);
-  if(p) $('#provider').value = p.url + '|' + p.model + '|' + p.label; else $('#provider').value = 'custom';
   $('#baseUrl').value = CFG.baseUrl || '';
   $('#model').value = CFG.model || '';
   $('#apiKey').value = CFG.apiKey || '';
@@ -19,6 +15,7 @@ function fillCfg(){
   $('#keyWarn').style.display = CFG.apiKey ? 'none' : 'block';
   updateDot();
   renderModelOptions();
+  syncProviderSelect();
   autoRefreshModelsIfStale();
 }
 const PROVIDERS = [
@@ -93,15 +90,42 @@ function _modelRecommended(baseUrl){
   });
   return out;
 }
+function _modelVersionNums(id){
+  var s = String(id || '').toLowerCase().replace(/[-_](?:19|20)\d{6}(?=$|[-_])/g, '');
+  var nums = [];
+  (s.match(/\d+/g) || []).forEach(function(x){ var v = parseInt(x, 10); if(v < 100) nums.push(v); });
+  return nums;
+}
+function _cmpModelNums(a, b){
+  var n = Math.max(a.length, b.length);
+  for(var i = 0; i < n; i++){
+    var x = i < a.length ? a[i] : 0, y = i < b.length ? b[i] : 0;
+    if(x !== y) return y - x;
+  }
+  return 0;
+}
+function _modelStable(id){ return !/(preview|experimental|exp\b|beta|alpha|nightly|canary)/i.test(String(id || '')); }
 function sortModelIds(ids, baseUrl){
   var rank = {}, rec = _modelRecommended(baseUrl);
   rec.forEach(function(x, i){ rank[x] = i; });
   return filterChatModels(ids).slice().sort(function(a, b){
+    var c = _cmpModelNums(_modelVersionNums(a), _modelVersionNums(b));
+    if(c) return c;
+    var sa = _modelStable(a) ? 0 : 1, sb = _modelStable(b) ? 0 : 1;
+    if(sa !== sb) return sa - sb;
+    var la = /(^|[-_.])latest($|[-_.])/i.test(a) ? 0 : 1;
+    var lb = /(^|[-_.])latest($|[-_.])/i.test(b) ? 0 : 1;
+    if(la !== lb) return la - lb;
     var ra = Object.prototype.hasOwnProperty.call(rank, a) ? rank[a] : 9999;
     var rb = Object.prototype.hasOwnProperty.call(rank, b) ? rank[b] : 9999;
     if(ra !== rb) return ra - rb;
     return String(a).localeCompare(String(b));
   });
+}
+function pickNewestStableModel(ids){
+  var list = Array.isArray(ids) ? ids : [];
+  var stable = list.filter(_modelStable);
+  return (stable.length ? stable : list)[0] || '';
 }
 function modelCacheAll(){
   var c = load(LS_MODELS, {});
@@ -114,8 +138,9 @@ function cachedModelRecord(baseUrl){
 }
 function availableModelsFor(baseUrl){
   var rec = cachedModelRecord(baseUrl);
-  var list = (rec ? rec.models : []).concat(_modelRecommended(baseUrl));
-  return sortModelIds(list, baseUrl);
+  // 服务商返回过名单后，以服务商名单为准；内置清单只在从未刷新过时兜底，避免把旧的 gpt-4o 永远顶在最前
+  if(rec && rec.models && rec.models.length) return sortModelIds(rec.models, baseUrl);
+  return sortModelIds(_modelRecommended(baseUrl), baseUrl);
 }
 async function fetchProviderModels(baseUrl, apiKey, fetchImpl){
   var base = _modelUrl(baseUrl);
@@ -181,9 +206,30 @@ function renderModelOptions(){
   var msg = $('#modelMsg');
   if(msg){
     var rec = cachedModelRecord(base);
+    var top = rec ? pickNewestStableModel(sortModelIds(rec.models, base)) : '';
     msg.style.color = 'var(--tx3)';
-    msg.textContent = rec ? ('已缓存 ' + rec.models.length + ' 个模型 · 更新于 ' + _fmtModelTime(rec.updatedAt))
+    msg.textContent = rec ? ('已缓存 ' + rec.models.length + ' 个模型' + (top ? ' · 最新：' + top : '') + ' · 更新于 ' + _fmtModelTime(rec.updatedAt))
                           : '点「刷新模型列表」获取服务商最新模型；也可以直接手填';
+  }
+}
+function syncProviderSelect(){
+  var sel = $('#provider'); if(!sel) return;
+  var url = _modelUrl(($('#baseUrl') && $('#baseUrl').value) || CFG.baseUrl || '');
+  var model = String(($('#model') && $('#model').value) || CFG.model || '').trim();
+  var dyn = sel.querySelector('option[data-dynamic="1"]');
+  if(dyn && dyn.parentNode) dyn.parentNode.removeChild(dyn);
+  var hit = PROVIDERS.find(function(p){ return _modelUrl(p.url).toLowerCase() === url.toLowerCase() && p.model === model; });
+  if(hit){ sel.value = hit.url + '|' + hit.model + '|' + hit.label; return; }
+  var same = PROVIDERS.find(function(p){ return _modelUrl(p.url).toLowerCase() === url.toLowerCase(); });
+  if(same && model){
+    var o = document.createElement('option');
+    o.value = same.url + '|' + model + '|' + same.label + ' · ' + model;
+    o.textContent = String(same.label || '').split(' · ')[0] + ' · ' + model + '（当前）';
+    o.setAttribute('data-dynamic', '1');
+    sel.insertBefore(o, sel.firstChild);
+    sel.value = o.value;
+  } else {
+    sel.value = 'custom';
   }
 }
 async function refreshModelListForSettings(opts){
@@ -199,10 +245,21 @@ async function refreshModelListForSettings(opts){
     var rec = { models: models, updatedAt: Date.now(), baseUrl: _modelUrl(base) };
     all[_modelUrl(base)] = rec;
     save(LS_MODELS, all);
-    renderModelOptions();
-    if(msg){ msg.style.color = 'var(--ok)'; msg.textContent = '✓ 已获取 ' + models.length + ' 个模型 · ' + _fmtModelTime(rec.updatedAt); }
     var modelEl = $('#model');
-    if(modelEl && !modelEl.value.trim() && models.length){ modelEl.value = models[0]; renderModelOptions(); if(msg){ msg.style.color = 'var(--ok)'; msg.textContent = '✓ 已获取 ' + models.length + ' 个模型 · ' + _fmtModelTime(rec.updatedAt); } }
+    var prev = modelEl ? String(modelEl.value || '').trim() : '';
+    var latest = pickNewestStableModel(models);
+    var oldPreset = prev && _modelRecommended(base).indexOf(prev) >= 0;
+    var usedLatest = false;
+    // 空模型名或仍停留内置旧预设（如 gpt-4o）时自动切到服务商返回的最新稳定模型；手填的自定义模型保持不动
+    if(modelEl && latest && (!prev || oldPreset)){
+      if(prev !== latest){ usedLatest = true; modelEl.value = latest; }
+    }
+    renderModelOptions();
+    syncProviderSelect();
+    if(msg){
+      msg.style.color = 'var(--ok)';
+      msg.textContent = '✓ 已获取 ' + models.length + ' 个模型' + (usedLatest ? (prev ? ' · 已更新为最新：' : ' · 已填入：') + latest : (latest ? ' · 最新：' + latest : '')) + ' · ' + _fmtModelTime(rec.updatedAt);
+    }
     return rec;
   }catch(err){
     if(msg){ msg.style.color = 'var(--err)'; msg.textContent = '获取失败：' + (err && err.message ? err.message : err) + '（仍可用已有列表或直接手填模型名）'; }
@@ -218,7 +275,7 @@ function autoRefreshModelsIfStale(){
   var key = $('#apiKey') ? $('#apiKey').value.trim() : '';
   if(!base || !key) return;
   var rec = cachedModelRecord(base);
-  // 首次没有缓存时不主动联网（用户点刷新按钮才请求服务商）；有缓存后才按 24 小时自动续期
+  // 没有缓存时不主动联网（用户点刷新按钮才请求服务商）；有缓存后超过 24 小时自动续期
   if(!rec || (Date.now() - Number(rec.updatedAt || 0)) < MODEL_TTL_MS) return;
   setTimeout(function(){ refreshModelListForSettings().catch(function(){}); }, 800);
 }
@@ -272,10 +329,11 @@ $('#provider').onchange = e => {
   const v = e.target.value;
   if(v === 'custom') return;
   const [url, model] = v.split('|');
-  $('#baseUrl').value = url; $('#model').value = model; renderModelOptions();
+  $('#baseUrl').value = url; $('#model').value = model; renderModelOptions(); syncProviderSelect();
 };
-$('#baseUrl').onchange = renderModelOptions;
-$('#model-pick').onchange = e => { if(e.target.value) $('#model').value = e.target.value; };
+$('#baseUrl').onchange = () => { renderModelOptions(); syncProviderSelect(); };
+$('#model-pick').onchange = e => { if(e.target.value){ $('#model').value = e.target.value; syncProviderSelect(); } };
+$('#model').onchange = syncProviderSelect;
 $('#btn-refresh-models').onclick = () => { refreshModelListForSettings().catch(function(){}); };
 $('#btn-save').onclick = () => {
   CFG = {

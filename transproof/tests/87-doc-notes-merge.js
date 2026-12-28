@@ -78,7 +78,7 @@ function T(name, ok, extra){ if(ok){ pass++; console.log('  ok  ' + name); } els
     };
   });
 
-  T('版本 4.73.0', res.ver === '4.73.0', res.ver);
+  T('版本 4.74.0', res.ver === '4.74.0', res.ver);
   T('旧任务只有一节译者注（不再保留注释建议原节）', res.legacyNoteCount === 1 && res.legacyTitles.indexOf('四、注释建议') < 0 && /^译者注（1 条）$/.test(res.legacyNoteTitle), JSON.stringify({ n: res.legacyNoteCount, t: res.legacyNoteTitle, all: res.legacyTitles }));
   T('旧任务注释内容仍完整保留', /^## 译者注/.test(res.legacyNoteContent) && res.legacyNoteContent.indexOf('福柯 →（Michel Foucault，1926-1984）：法国哲学家。') >= 0, res.legacyNoteContent);
   T('有推荐译注时文档只列一节译者注', res.noteCount === 1 && /^译者注（2 条）$/.test(res.noteTitle) && res.titles.indexOf('四、注释建议') < 0, JSON.stringify({ n: res.noteCount, t: res.noteTitle, all: res.titles }));
