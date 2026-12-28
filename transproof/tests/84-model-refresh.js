@@ -120,7 +120,7 @@ function T(name, ok, extra){ if(ok){ pass++; console.log('  ok  ' + name); } els
     return out;
   }).catch(e => ({ fatal: String(e && e.stack || e) }));
 
-  T('版本 4.72.0', r.ver === '4.72.0', r.ver || JSON.stringify(r));
+  T('版本 4.73.0', r.ver === '4.73.0', r.ver || JSON.stringify(r));
   T('设置页刷新按钮/列表/提示齐全', r.ui === true);
   T('模型刷新函数接口就绪', r.fns === true);
   T('OpenAI 兼容 /models 地址与鉴权正确', !!(r.standard && r.standard.url === 'https://api.deepseek.com/models' && r.standard.auth === 'Bearer sk-test'), JSON.stringify(r.standard));

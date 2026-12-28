@@ -1241,11 +1241,17 @@ function fmtWorkspaceSections(where){
     if(where === 'work'){
       proofText = String((typeof LAST_OUT !== 'undefined' && LAST_OUT) ? LAST_OUT : '');
       const md = proofText;
+      let noteSections = [];
       if(md.trim()){
         list = (typeof splitSections === 'function') ? splitSections(md) : [{ title: '全文', content: md.trim() }];
+        // v4.73.0：译者注与校对输出的「注释建议」是同一功能：文档里只保留合并后的 译者注一节
+        const isNoteSection = function(s){ return /注释建议|译者注|尾注/.test(String((s && s.title) || '')); };
+        noteSections = list.filter(isNoteSection);
+        list = list.filter(function(s){ return !isNoteSection(s); });
         list.forEach(function(s){ s.checked = true; });
       }
       // v4.67.0：把校对生成的「译者注 · 术语」也纳入文档生成，作为可勾选/复制/导出的独立一节
+      let unifiedNotesAdded = false;
       if(typeof TranslatorNotes !== 'undefined' && typeof TranslatorNotes.current === 'function'){
         const srcEl = document.querySelector('#src');
         const dstEl = document.querySelector('#dst');
@@ -1259,7 +1265,23 @@ function fmtWorkspaceSections(where){
               checked: true,
               notes: true
             });
+            unifiedNotesAdded = true;
           }
+        }
+      }
+      if(!unifiedNotesAdded && noteSections.length){
+        // 旧任务或特殊格式：解析不到条目时保留唯一的注释节，去掉原标题避免重复
+        const rawBody = noteSections.map(function(s){
+          return String((s && s.content) || '').replace(/^#{2,3}\s+[^\n]*\n?/, '').trim();
+        }).filter(Boolean).join('\n\n');
+        const emptyNote = /^(?:无|无需加注|无需|暂无|没有)\s*[。.]?$/.test(rawBody);
+        if(rawBody && !emptyNote){
+          list.push({
+            title: '译者注',
+            content: '## 译者注\n\n' + rawBody,
+            checked: true,
+            notes: true
+          });
         }
       }
     } else {
