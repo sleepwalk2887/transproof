@@ -22,7 +22,7 @@ function T(name, ok, extra){ if(ok){ pass++; console.log('  ok  ' + name); } els
       hasStore: typeof dockExportAll === 'function' && typeof dockImportBundle === 'function' && typeof storeClearTemp === 'function'
     };
   });
-  T('版本 4.71.0', init.ver === '4.71.0', init.ver);
+  T('版本 4.72.0', init.ver === '4.72.0', init.ver);
   T('译者注接口就绪', init.hasNotes);
   T('书架/文件柜接口就绪', init.hasDock);
   T('备份导入与缓存清理接口就绪', init.hasStore);

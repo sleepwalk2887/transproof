@@ -439,7 +439,8 @@ async function callModelSimple(sys, user, maxTok, extSignal, ov){
     });
     if(!r.ok){ const t = await r.text(); throw new Error('HTTP ' + r.status + ' — ' + t.slice(0,200)); }
     const j = await r.json();
-    return { text: j.choices?.[0]?.message?.content || '' };
+    const ch = (j.choices && j.choices[0]) || {};
+    return { text: (ch.message && ch.message.content) || '', finishReason: ch.finish_reason || '', usage: j.usage || null };
   } finally { clearTimeout(timer); }
 }
 

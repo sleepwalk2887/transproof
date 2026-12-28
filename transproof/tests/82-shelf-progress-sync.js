@@ -17,7 +17,7 @@ function T(name, ok, extra){ if(ok){ pass++; console.log('  ok  ' + name); } els
     try{ if(typeof fvDeleteTask === 'function') await fvDeleteTask(); }catch(e){}
     return { ver: (typeof APP_VERSION !== 'undefined') ? APP_VERSION : '' };
   });
-  T('版本 4.71.0', init.ver === '4.71.0', init.ver);
+  T('版本 4.72.0', init.ver === '4.72.0', init.ver);
 
   // 1) 保存后立刻点开书架：必须读到最新快照，而不是 0/3 旧值
   const first = await page.evaluate(async () => {

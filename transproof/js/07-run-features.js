@@ -522,30 +522,185 @@ const TIDY_SYS = `你是文本整理助手，把用户给的（可能来自语�
 1. 修正明显的转写错字与标点乱码；不确定的地方保留原文，绝不臆改专有名词、数字与引用
 2. 按语义重新分段；只在顺序明显错乱时调整，不删减内容、不改写风格、不增删信息
 3. 去掉重复行、页码残留、多余空白
+4. 必须完整输出全文，逐段保留全部内容，不得摘要、跳过、省略或用「同上」代替
 只输出整理后的文本本身：不要解释、不要 markdown 围栏。`;
+/* v4.72.0：长文分块整理 + 逐块完整性校验。
+   旧实现把全文截到 12000 字、一次最多输出 6000 tokens，也没有核对结果，
+   长文档会直接从截断处之后整段消失。现在按段切块、逐块请求；
+   任一块被模型截断/漏段/大幅缩水，就二分重试，仍不完整则原样保留该块，
+   最后的整篇校验不通过则整篇不动，保证不会把残文写回文本框。 */
+const TIDY_CHUNK_MAX = 2400;
+const TIDY_MAX_DEPTH = 4;
+let TIDY_RUNNING = false;
+
+function tidyNormText(s){
+  return String(s || '').toLowerCase()
+    .replace(/[\s\u00a0]+/g, '')
+    .replace(/[，。！？、；：""''「」『』（）()《》【】\[\]{}—…·,.;:!?"'<>\/\\|~`@#$%^&*_+=\-]/g, '');
+}
+function tidyCoverage(srcNorm, dstNorm, n, step){
+  if(srcNorm.length < n) return 1;
+  const grams = new Set();
+  for(let i = 0; i + n <= srcNorm.length; i += (step || 1)) grams.add(srcNorm.slice(i, i + n));
+  if(!grams.size) return 1;
+  let hit = 0;
+  grams.forEach(g => { if(dstNorm.includes(g)) hit++; });
+  return hit / grams.size;
+}
+function tidyQuality(before, after, finishReason){
+  const why = [];
+  if(finishReason === 'length') why.push('输出被截断');
+  const a = tidyNormText(before), b = tidyNormText(after);
+  if(!b) return { ok:false, why:'整理结果为空' };
+  if(a.length >= 40){
+    const ratio = b.length / Math.max(1, a.length);
+    if(ratio < 0.72) why.push('内容缩水 ' + Math.round((1 - ratio) * 100) + '%');
+    if(ratio > 1.9) why.push('内容异常变长');
+    const cov = tidyCoverage(a, b, 4, 2);
+    if(cov < 0.72) why.push('原文片段覆盖不足 ' + Math.round(cov * 100) + '%');
+    const blocks = String(before).split(/\n\s*\n/).map(x => tidyNormText(x)).filter(x => x.length >= 12);
+    for(let i = 0; i < blocks.length; i++){
+      if(tidyCoverage(blocks[i], b, 4, 1) < 0.5){ why.push('第 ' + (i + 1) + ' 段疑似丢失'); break; }
+    }
+  }
+  return { ok:!why.length, why:why.join('；') };
+}
+function tidySplitText(text){
+  text = String(text || '').trim();
+  if(text.length < 80) return null;
+  const mid = Math.floor(text.length / 2);
+  const lo = Math.max(0, mid - 700), hi = Math.min(text.length, mid + 700);
+  const pats = [
+    { p:'\n\n', before:true,  sep:'\n\n' },
+    { p:'\n',   before:true,  sep:'\n' },
+    { p:'。',   before:false, sep:'' },
+    { p:'！',   before:false, sep:'' },
+    { p:'？',   before:false, sep:'' },
+    { p:'. ',   before:false, sep:' ' },
+    { p:'! ',   before:false, sep:' ' },
+    { p:'? ',   before:false, sep:' ' },
+    { p:'；',   before:false, sep:'' },
+    { p:'; ',   before:false, sep:' ' },
+    { p:' ',    before:true,  sep:' ' }
+  ];
+  let found = null;
+  for(const cfg of pats){
+    let idx = text.indexOf(cfg.p, lo), best = -1, bd = 1e9;
+    while(idx >= 0 && idx <= hi){
+      const d = Math.abs(idx - mid);
+      if(d < bd){ bd = d; best = idx; }
+      idx = text.indexOf(cfg.p, idx + 1);
+    }
+    if(best >= 0){ found = { cfg, idx:best }; break; }
+  }
+  let left, right, sep;
+  if(found){
+    const p = found.cfg.p, idx = found.idx;
+    if(found.cfg.before){ left = text.slice(0, idx); right = text.slice(idx + p.length); }
+    else if(p.endsWith(' ')){ left = text.slice(0, idx + 1); right = text.slice(idx + p.length); }
+    else { left = text.slice(0, idx + p.length); right = text.slice(idx + p.length); }
+    sep = found.cfg.sep;
+  } else {
+    left = text.slice(0, mid); right = text.slice(mid); sep = '';
+  }
+  left = left.trim(); right = right.trim();
+  if(!left || !right) return null;
+  return [left, right, sep];
+}
+function tidyChunks(text){
+  const clean = String(text || '').replace(/\r\n/g, '\n').trim();
+  if(!clean) return [];
+  const paras = clean.split(/\n\s*\n+/).map(x => x.trim()).filter(Boolean);
+  const units = [];
+  function expand(t, sepAfter){
+    t = String(t || '').trim();
+    if(!t) return;
+    if(t.length <= TIDY_CHUNK_MAX){ units.push({ text:t, sepAfter:sepAfter || '' }); return; }
+    const parts = tidySplitText(t);
+    if(!parts){ units.push({ text:t, sepAfter:sepAfter || '' }); return; }
+    const beforeN = units.length;
+    expand(parts[0], parts[2]);
+    if(units.length === beforeN) return;
+    units[units.length - 1].sepAfter = parts[2] || '';
+    expand(parts[1], sepAfter);
+  }
+  paras.forEach((p, i) => expand(p, i < paras.length - 1 ? '\n\n' : ''));
+  const chunks = [];
+  let cur = '', prevSep = '';
+  units.forEach(u => {
+    const candidate = cur ? cur + prevSep + u.text : u.text;
+    if(cur && candidate.length > TIDY_CHUNK_MAX){
+      chunks.push({ text:cur.trim(), sepAfter:prevSep });
+      cur = u.text;
+    } else {
+      cur = candidate;
+    }
+    prevSep = u.sepAfter;
+  });
+  if(cur) chunks.push({ text:cur.trim(), sepAfter:prevSep || '' });
+  return chunks;
+}
+async function tidyChunkRun(chunk, depth, stat){
+  stat.calls++;
+  const maxTok = Math.min(6000, Math.max(1800, Math.ceil(chunk.length * 2.2) + 200));
+  const res = await callModelSimple(TIDY_SYS, chunk, maxTok);
+  const clean = String((res && res.text) || '').replace(/^\s*```[a-z]*\s*\n?/i, '').replace(/\n?```\s*$/, '').trim();
+  const q = tidyQuality(chunk, clean, res && res.finishReason);
+  if(q.ok){ stat.ok++; return clean; }
+  if(depth < TIDY_MAX_DEPTH){
+    const parts = tidySplitText(chunk);
+    if(parts){
+      stat.splits++;
+      const left = await tidyChunkRun(parts[0], depth + 1, stat);
+      const right = await tidyChunkRun(parts[1], depth + 1, stat);
+      return left + parts[2] + right;
+    }
+  }
+  stat.kept++;
+  if(!stat.firstWhy) stat.firstWhy = q.why || '输出不完整';
+  return chunk;
+}
 async function tidyText(side){
-  if(RUNNING) return;
+  if(RUNNING || TIDY_RUNNING) return;
   if(!CFG.apiKey){ toast('请先到「设置」页填写 API Key', 'e'); document.querySelector('nav button[data-page="p-set"]').click(); return; }
   const ta = $(side === 'src' ? '#src' : '#dst');
   const btn = $(side === 'src' ? '#btn-tidy-src' : '#btn-tidy-dst');
   const before = ta.value;
   if(!before.trim()){ toast('没有可整理的文本', 'e'); return; }
-  const old = btn.innerHTML;
-  btn.disabled = true; btn.innerHTML = '<span class="spin"></span>整理中…';
+  const old = btn ? btn.innerHTML : '';
+  TIDY_RUNNING = true;
+  if(btn){ btn.disabled = true; btn.innerHTML = '<span class="spin"></span>整理中…'; }
   try{
-    const { text } = await callModelSimple(TIDY_SYS, before.slice(0, 12000), 6000);
-    const clean = String(text || '').replace(/^```[a-z]*\n?/i, '').replace(/\n?```$/, '').trim();
-    if(!clean) throw new Error('整理结果为空');
+    const chunks = tidyChunks(before);
+    if(!chunks.length) throw new Error('没有可整理的文本');
+    const stat = { calls:0, ok:0, splits:0, kept:0, firstWhy:'' };
+    const parts = [];
+    for(let i = 0; i < chunks.length; i++){
+      if(btn) btn.innerHTML = '<span class="spin"></span>整理中 ' + (i + 1) + '/' + chunks.length + '…';
+      const clean = await tidyChunkRun(chunks[i].text, 0, stat);
+      parts.push(clean);
+      if(chunks[i].sepAfter) parts.push(chunks[i].sepAfter);
+    }
+    let clean = parts.join('').trim();
+    const finalQ = tidyQuality(before, clean, '');
+    if(!finalQ.ok) throw new Error('整理结果不完整（' + finalQ.why + '），未写回');
+    if(clean === before.trim()){
+      if(stat.kept) toast('未改动：模型返回不完整，原文已完整保留', '');
+      else toast('整理完成：原文无需改动', 'ok');
+      return;
+    }
     // 用 insertText 保留 textarea 原生撤销栈（Ctrl+Z 可回退）
     ta.focus(); ta.select();
     const ok = document.execCommand && document.execCommand('insertText', false, clean);
     if(!ok) ta.value = clean;
     try{ saveTask(); }catch(e){}
-    toast('整理完成：' + before.length + ' → ' + clean.length + ' 字（Ctrl+Z 可撤销）');
+    if(stat.kept) toast('整理完成（部分块保留原文）：' + before.length + ' → ' + clean.length + ' 字，共 ' + chunks.length + ' 块，' + stat.kept + ' 块原文保留（Ctrl+Z 可撤销）', '');
+    else toast('整理完成：' + before.length + ' → ' + clean.length + ' 字，共 ' + chunks.length + ' 块（Ctrl+Z 可撤销）', 'ok');
   }catch(err){
-    toast('整理失败：' + err.message, 'e');
+    toast('整理失败：' + err.message + '；原文已保留', 'e');
   }finally{
-    btn.disabled = false; btn.innerHTML = old;
+    TIDY_RUNNING = false;
+    if(btn){ btn.disabled = false; btn.innerHTML = old; }
   }
 }
 $('#btn-hard') && ($('#btn-hard').onclick = hardSentences);
