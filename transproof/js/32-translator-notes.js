@@ -7,7 +7,7 @@
    ═══════════════════════════════════════════════════════════════ */
 (function(){
   var LS_TN = 'tp.tnotes';
-  var MAX_ITEMS = 12;
+  var MAX_ITEMS = 30;
   var lastItems = [];
 
   function _clean(s){
@@ -66,6 +66,114 @@
     var it = { name: _clip(name, 60), orig: _clip(orig, 80), meta: _clip(meta, 60), what: _clip(desc, 300), zh: '' };
     items.push(it);
     return it;
+  }
+
+  /* 翻译阶段产出的「译注建议」→ 校对译者注：以同一份推荐译注为准，避免两套注各说各话 */
+  function _pushRecommendedNote(raw, items, seen){
+    var s = _stripNotePrefix(raw);
+    if(!s) return false;
+    // 译文「# 译注建议」的结构化行：
+    // 名称 → 中文译名（原文，生卒年/年份）：类别=人物，备注=说明；建议入库=术语库/专有译词库
+    if(/类别\s*[=＝]|备注\s*[=＝]|建议入库\s*[=＝]/.test(s)){
+      var ai = s.indexOf('→');
+      var al = 1;
+      if(ai < 0){ ai = s.indexOf('->'); al = 2; }
+      if(ai < 0) return false;
+      var left = _clean(s.slice(0, ai)).replace(/^[「『“"]|[」』”"]$/g, '');
+      var rest = s.slice(ai + al).trim();
+      var ci = rest.search(/[：:]/);
+      var namePart = ci >= 0 ? rest.slice(0, ci).trim() : rest.trim();
+      var metaPart = ci >= 0 ? rest.slice(ci + 1).trim() : '';
+      var zh = '', orig = '', meta = '';
+      var pi = namePart.search(/[（(]/);
+      if(pi >= 0){
+        zh = _clean(namePart.slice(0, pi));
+        var inside = _clean(namePart.slice(pi + 1).replace(/[)）]\s*$/, ''));
+        var sp = _splitOrigMeta(inside);
+        orig = sp.orig || '';
+        meta = sp.meta || '';
+      } else {
+        zh = _clean(namePart);
+      }
+      // 兼容「外文 → 中文译名（外文）」的反向写法
+      var rightLatin = zh && !_hasCJK(zh);
+      if(rightLatin && _hasCJK(left)){
+        var oldZh = zh;
+        zh = left;
+        if(!orig && /[A-Za-z]/.test(oldZh)) orig = oldZh;
+      }
+      if(!zh) return false;
+      var note = '';
+      var nm = /备注\s*[=＝]\s*([\s\S]*?)(?=(?:\s*[；;，,]\s*)?(?:类别|建议入库)\s*[=＝]|$)/.exec(metaPart);
+      if(nm) note = _clean(nm[1]).replace(/[；;，,\s]+$/, '');
+      if(!note) note = _clean(metaPart).replace(/^(?:类别|备注|建议入库)\s*[=＝]\s*/g, '').slice(0, 300);
+      var catm = /类别\s*[=＝]\s*([^，,；;]+)/.exec(metaPart);
+      var cat = catm ? _clean(catm[1]) : '';
+      if(!note && cat) note = cat;
+      if(!note && !orig) return false;
+      if(!note) note = '译注推荐条目';
+      var key = _normKey(orig || zh) + '|' + _normKey(zh);
+      if(seen[key]) return true;
+      seen[key] = 1;
+      items.push({ name: _clip(zh, 60), orig: _clip(orig, 80), meta: _clip(meta, 60), what: _clip(note, 300), zh: '' });
+      return true;
+    }
+    // 若翻译输出已采用新箭头格式，直接复用现有解析
+    if(s.indexOf('→') >= 0 || s.indexOf('->') >= 0) return !!_pushArrowNote(raw, items, seen);
+    return false;
+  }
+  function _translationNoteLines(){
+    var out = [];
+    try{
+      if(typeof collectAllTransNotes === 'function'){
+        var arr = collectAllTransNotes();
+        if(Array.isArray(arr)) arr.forEach(function(x){ out.push(x); });
+      } else if(typeof TS_LAST_OUT !== 'undefined' && typeof extractTransNotes === 'function'){
+        var a = extractTransNotes(TS_LAST_OUT);
+        if(Array.isArray(a)) a.forEach(function(x){ out.push(x); });
+      }
+    }catch(e){}
+    return out;
+  }
+  function _recommendedItems(src, dst){
+    var items = [], seen = {}, lines = _translationNoteLines();
+    var hay = (String(src || '') + '\n' + String(dst || '')).toLowerCase();
+    var hayN = _normKey(hay);
+    lines.forEach(function(line){
+      try{
+        var one = [], ls = {};
+        if(!_pushRecommendedNote(line, one, ls)) return;
+        if(hay && one.length){
+          var it = one[0];
+          var f = _normKey(it.orig || ''), n = _normKey(it.name || '');
+          if(hayN && (f || n) && (!f || hayN.indexOf(f) < 0) && (!n || hayN.indexOf(n) < 0)) return;
+        }
+        one.forEach(function(it){
+          var k = _normKey(it.orig || it.name) + '|' + _normKey(it.name);
+          if(seen[k]) return;
+          seen[k] = 1; items.push(it);
+        });
+      }catch(e){}
+    });
+    // 已通过「提取译注入库」转入专有译词库的推荐条目：仅在仍出现于当前原文时补入，避免串书
+    if(!items.length){
+      try{
+        var gl = (typeof GLOSS !== 'undefined' && GLOSS && Array.isArray(GLOSS.terms)) ? GLOSS.terms : [];
+        gl.forEach(function(t){
+          if(!t || !Array.isArray(t.tags) || t.tags.indexOf('译注建议') < 0) return;
+          var f = _clean(t.foreign || ''), n = _clean(t.zh || '');
+          if(!f || !n) return;
+          var fN = _normKey(f), nN = _normKey(n);
+          if(hayN && (!fN || hayN.indexOf(fN) < 0) && (!nN || hayN.indexOf(nN) < 0)) return;
+          var note = _clean(t.note || t.brief || '');
+          var key = _normKey(f) + '|' + _normKey(n);
+          if(seen[key]) return;
+          seen[key] = 1;
+          items.push({ name: _clip(n, 60), orig: _clip(f, 80), meta: '', what: _clip(note || '译注推荐条目', 300), zh: '' });
+        });
+      }catch(e){}
+    }
+    return items;
   }
 
   function _sections(md){
@@ -275,6 +383,10 @@
 
   function parse(proofMd, src, dst){
     var items = [], seen = {};
+    // 翻译功能产出的推荐译注是校对译者注的唯一主来源；有推荐译注时两边保持同一份，
+    // 不再混入校对模型临时另抽的一套注释。旧任务没有推荐译注时，才退回校对输出/词库解析。
+    var recommended = _recommendedItems(src, dst);
+    if(recommended.length) return recommended.slice(0, MAX_ITEMS);
     var secs = _sections(proofMd);
     secs.forEach(function(sec){
       if(/^词条\s*[:：]/.test(sec.title)){

@@ -38,7 +38,7 @@ function T(name, ok, extra){ if(ok){ pass++; console.log('  ok  ' + name); } els
     TERMS = saved;
     return out;
   });
-  T('版本 4.70.0', r.ver === '4.70.0', r.ver);
+  T('版本 4.71.0', r.ver === '4.71.0', r.ver);
   T('只有标点/括号不配对的术语被判为异常', r.saneBadPunct && r.saneBadParens && r.saneGood);
   T('sanitizeTerms 分离好坏词条', r.sanCount);
   T('termEnforce 不改括号内的原外文注释', r.insideParens);

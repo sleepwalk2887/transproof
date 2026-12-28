@@ -488,7 +488,8 @@ function tsParseNoteLine(line){
   if(hasCJK(foreign) && !hasCJK(zh) && /[A-Za-z]/.test(zh)){ const t2 = zh; zh = foreign; foreign = t2; }
   const pick = k => { const m = new RegExp(k + '\\s*[=＝]\\s*([^，,；;]+)').exec(meta); return m ? m[1].trim() : ''; };
   const cat = pick('类别');
-  const note = pick('备注');
+  const noteM = /备注\s*[=＝]\s*([\s\S]*?)(?=(?:\s*[；;，,]\s*)?(?:类别|建议入库)\s*[=＝]|$)/.exec(meta);
+  const note = noteM ? noteM[1].trim().replace(/[；;，,\s]+$/, '') : pick('备注');
   const dm = /建议入库\s*[=＝]\s*([^；;，,\s]+)/.exec(meta);
   const dest = dm ? dm[1].trim() : '';
   return { raw: line, zh: zh, foreign: foreign, cat: cat, note: note, dest: dest };
