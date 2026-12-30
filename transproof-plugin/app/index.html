@@ -628,6 +628,54 @@ html[data-theme="dark"] .dock-tag{color:#7fd3b8;background:rgba(127,211,184,.14)
 .tn-orig code{font-family:ui-monospace,Consolas,monospace;font-size:12px}
 .tn-copy{flex:none}
 @media (max-width:700px){.dk-card{gap:10px}.dk-fold{flex-wrap:wrap}.tn-orig{display:block;margin-left:0}}
+/* ---------- 成书工坊 v4.75.0 ---------- */
+#p-studio .card{padding:16px 18px}
+#p-studio .card h3{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:12px}
+.st-hint{font-size:12px;color:var(--tx2);font-weight:400;line-height:1.7}
+.st-toolbar{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:8px 0 12px}
+.st-toolbar button:disabled{opacity:.45;cursor:not-allowed}
+.st-summary{font-size:13px;color:var(--tx2);background:var(--bg3);border:1px solid var(--bd);border-radius:6px;padding:9px 12px;margin-bottom:12px;line-height:1.7}
+.st-list{display:flex;flex-direction:column;gap:10px;margin-bottom:10px}
+.st-empty{color:var(--tx2);border:1px dashed var(--bd2);border-radius:6px;padding:18px;text-align:center;line-height:1.8}
+.st-row{border:1px solid var(--bd);border-left:4px solid var(--bd2);border-radius:6px;padding:11px 12px;background:var(--bg3)}
+.st-row.is-bench{border-left-color:#3a8a52}
+.st-row.is-targ{border-left-color:#c07a22}
+.st-row-top{display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;align-items:baseline}
+.st-title{font-weight:600;font-size:14px;line-height:1.6}
+.st-idx{display:inline-block;min-width:24px;font-family:var(--f-mono);font-size:11px;color:var(--tx2);margin-right:4px}
+.st-meta{font-size:11.5px;color:var(--tx2);font-family:var(--f-mono)}
+.st-sub{font-size:12px;color:var(--tx2);margin-top:5px;line-height:1.6}
+.st-tag{display:inline-block;font-size:11px;font-weight:500;padding:1px 7px;border-radius:10px;margin-left:5px;vertical-align:middle;border:1px solid transparent}
+.st-tag.bench{background:rgba(58,138,82,.14);color:#3a8a52;border-color:rgba(58,138,82,.35)}
+.st-tag.targ{background:rgba(192,122,34,.14);color:#b06a16;border-color:rgba(192,122,34,.35)}
+.st-tag.done{background:rgba(79,140,255,.14);color:var(--ac);border-color:rgba(79,140,255,.35)}
+.st-tag.wait{background:transparent;color:var(--tx2);border-color:var(--bd2)}
+.st-tag.none{background:transparent;color:var(--tx3);border-color:var(--bd)}
+.st-acts{display:flex;gap:6px;flex-wrap:wrap;margin-top:9px}
+.st-acts .btn{padding:3px 9px;font-size:12px}
+.st-acts .btn.primary{background:var(--ac);color:#fff;border-color:var(--ac)}
+.st-acts .btn.danger{color:var(--err);border-color:rgba(214,58,44,.4)}
+.st-acts .btn:disabled{opacity:.4;cursor:not-allowed}
+.st-preview{margin-top:8px;padding:10px 12px;background:var(--bg2);border:1px solid var(--bd);border-radius:6px;white-space:pre-wrap;font-family:var(--f-read);font-size:13px;line-height:1.85;max-height:320px;overflow:auto}
+.st-prev-head{font-family:var(--f-ui);font-size:11px;color:var(--tx2);margin-bottom:6px}
+.st-warnbox{margin-top:7px;padding:7px 10px;border-radius:5px;background:rgba(192,122,34,.09);border:1px solid rgba(192,122,34,.3);font-size:12px;line-height:1.7;color:var(--tx)}
+.st-profile{font-size:12.5px;line-height:1.75;background:var(--bg3);border:1px solid var(--bd);border-radius:6px;padding:9px 12px;margin-bottom:10px}
+.st-sample{white-space:pre-wrap;font-size:12px;line-height:1.8;color:var(--tx2);margin-top:6px;font-family:var(--f-read)}
+.st-rules{margin-top:8px;font-size:12px;color:var(--tx2)}
+.st-rules summary{cursor:pointer}
+.st-msg{font-size:12.5px;line-height:1.7;color:var(--tx);min-height:20px;margin:8px 0 4px}
+.st-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:10px 14px}
+.st-grid .f{display:flex;flex-direction:column;gap:5px;font-size:12px;color:var(--tx2)}
+.st-grid input{width:100%;padding:7px 10px;font-size:13px}
+.st-check-list{margin:8px 0 10px}
+.st-check-head{font-size:12px;color:var(--tx2);margin-bottom:6px}
+.st-check-item{font-size:12.5px;line-height:1.65;padding:6px 10px;border-radius:5px;margin-bottom:5px;border-left:3px solid var(--bd2);background:var(--bg3)}
+.st-check-item.err{border-left-color:var(--err);color:var(--err);background:rgba(214,58,44,.07)}
+.st-check-item.warn{border-left-color:#c07a22;background:rgba(192,122,34,.07)}
+.st-ok{font-size:13px;color:#3a8a52;padding:9px 12px;border:1px solid rgba(58,138,82,.35);background:rgba(58,138,82,.08);border-radius:6px}
+.st-force{display:flex;align-items:center;gap:7px;font-size:12.5px;color:var(--tx);cursor:pointer;margin:4px 0 8px}
+.st-force input{width:auto}
+@media(max-width:700px){.st-row-top{flex-direction:column;gap:2px}.st-meta{font-size:11px}}
 </style>
 </head>
 <body>
@@ -648,6 +696,7 @@ html[data-theme="dark"] .dock-tag{color:#7fd3b8;background:rgba(127,211,184,.14)
     <button data-page="p-help">使用指南</button>
     <button data-page="p-dock" title="正在翻译的书籍进度与待办">进度待办 <span style="font-size:11px;background:#e2a23b;color:#fff;padding:1px 5px;border-radius:8px;margin-left:2px;vertical-align:middle">新</span></button>
     <button data-page="p-store" title="在线缓存文件与本地保存">文件柜 <span style="font-size:11px;background:#e2a23b;color:#fff;padding:1px 5px;border-radius:8px;margin-left:2px;vertical-align:middle">新</span></button>
+    <button data-page="p-studio" title="DOCX 整书收集、以优带劣回炉、成书体检与 Word/PDF 生成">📚 成书工坊 <span style="font-size:11px;background:#e2a23b;color:#fff;padding:1px 5px;border-radius:8px;margin-left:2px;vertical-align:middle">新</span></button>
   </nav>
   <div class="spacer"></div>
   <button class="theme-btn" id="themeToggle" title="切换明暗主题：自动 / 深色 / 浅色">🌓</button>
@@ -2011,6 +2060,7 @@ Entfremdung | 异化 | 马克思；与 Verfremdung「间离」区分"></textarea
           <tr><td><b>近期</b></td><td><b>长文整理不再丢段</b>：校对页「原文整理 / 译文整理」不再只处理前 12000 字，改为按段分块整理；模型输出被截断、漏段或大幅缩水时自动拆小重试，仍不完整就原样保留该块；整篇校验不通过不写回，避免长文档整理后大段消失</td><td>✅ 已上线（v4.72.0）</td></tr>
           <tr><td><b>近期</b></td><td><b>文档生成合并译者注与注释建议</b>：校对结果里的「注释建议」不再在输出与文档里单独成节，而是并入唯一一节「译者注」；有推荐译注时直接采用推荐译注，没有时把原注释内容整理成注；弹窗标签、复制、Markdown/Word/PDF 导出都只出现一份</td><td>✅ 已上线（v4.73.0）</td></tr>
           <tr><td><b>近期</b></td><td><b>模型刷新以服务商为准</b>：刷新模型列表后不再把内置旧的 gpt-4o 排在最新模型前面，也不再混入服务商未返回的旧推荐模型；按版本号从新到旧排列，当前若还是内置预设会自动切到服务商返回的最新稳定模型；名单缓存 24 小时，过期后打开设置自动续期</td><td>✅ 已上线（v4.74.0）</td></tr>
+          <tr><td><b>近期</b></td><td><b>成书工坊 · 整书收集成型</b>：把各章 DOCX 一次导入，自动按「第X章」整理并体检缺章/空章/字数/译者注；可挑标杆章节回炉前几章补译者注；最后自动排出扉页、版权页、目录、分页章标题与统一译者注，一键生成整本书 Word 或 PDF；书稿只存本机浏览器，可随时备份</td><td>✅ 已上线（v4.75.0）</td></tr>
                     <tr><td><b>云端版</b></td><td><b>改动留痕、可回溯</b>：每次重要校对留下不可篡改的备份点，谁改了什么、当时发生了什么都能查，不再靠猜</td><td>规划中</td></tr>
         </tbody>
       </table>
@@ -2057,6 +2107,59 @@ Entfremdung | 异化 | 马克思；与 Verfremdung「间离」区分"></textarea
     </h3>
     <div id="store-cache"><div class="dock-empty">正在检查缓存……</div></div>
     <div class="dk-note">清理只移除临时缓存（历史记录、快照等），不会删除书籍文件夹和当前任务快照。逐项删除可单独点「清理」。</div>
+  </div>
+</section>
+<section class="page" id="p-studio">
+  <div class="hero"><h1>📚 成书工坊</h1><p>把一章一份的 DOCX 收成整本书：以后几章为标杆，回炉前几章；统一章末译者注；体检无误后一键生成 Word / PDF。</p></div>
+  <div class="card">
+    <h3>① 收集书稿 <span class="st-hint">DOCX / TXT / MD，可多选；整本书 DOCX 也能自动按「第一章…」切章</span></h3>
+    <div class="st-toolbar">
+      <button class="btn pri sm" id="st-import-btn">＋ 导入 DOCX / TXT</button>
+      <input type="file" id="st-files" accept=".docx,.txt,.md,.markdown,.html,.htm" multiple style="display:none">
+      <button class="btn sm" id="st-smart" title="前 40% 回炉，后 60% 标杆">智能分档</button>
+      <button class="btn sm" id="st-backup">备份项目</button>
+      <button class="btn sm" id="st-restore">恢复备份</button>
+      <input type="file" id="st-restore-file" accept=".json,application/json" style="display:none">
+      <button class="btn sm" id="st-clear">清空</button>
+    </div>
+    <div class="st-summary" id="st-summary">还没有书稿。</div>
+    <div class="st-list" id="st-list"></div>
+    <div class="st-hint">书稿只保存在本机浏览器（localStorage），不会上传；换电脑或清缓存前请先「备份项目」。原 DOCX 文件不会被修改。</div>
+  </div>
+  <div class="card">
+    <h3>② 回炉校对 <span class="st-hint">标杆章节是质量基准；回炉章节逐章修订正文并整理章末译者注</span></h3>
+    <div class="st-profile" id="st-profile">导入书稿后，这里会显示标杆章节档案摘要。</div>
+    <div class="st-toolbar">
+      <button class="btn pri sm" id="st-review-btn">开始回炉全部「回炉」章节</button>
+      <button class="btn sm" id="st-stop" disabled>停止</button>
+    </div>
+    <div class="st-msg" id="st-review-msg">尚未开始。</div>
+    <div class="st-hint">译者注统一放在章末，一行一条：名称 →（原文信息）：说明；格式与翻译功能里的推荐译注一致。回炉会调用模型，长章节需要几分钟；每章完成后自动保存，可随时停止。</div>
+    <details class="st-rules"><summary>查看回炉与译者注规则 / 示例</summary><div class="st-sample" id="st-rules-box"></div></details>
+  </div>
+  <div class="card">
+    <h3>③ 成书信息</h3>
+    <div class="st-grid">
+      <label class="f">书名<input id="st-book-title" placeholder="例：异议日本"></label>
+      <label class="f">副标题<input id="st-book-subtitle" placeholder="可不填"></label>
+      <label class="f">作者<input id="st-book-author" placeholder="原作者"></label>
+      <label class="f">译者<input id="st-book-translator" placeholder="你的署名"></label>
+      <label class="f">出版方 / 出品<input id="st-book-publisher" placeholder="可不填"></label>
+      <label class="f">年份<input id="st-book-year" placeholder="例：2026"></label>
+      <label class="f">ISBN（选填）<input id="st-book-isbn" placeholder="可不填"></label>
+    </div>
+  </div>
+  <div class="card">
+    <h3>④ 成书体检与生成</h3>
+    <div class="st-toolbar">
+      <button class="btn pri sm" id="st-check-btn">🔍 开始体检</button>
+      <button class="btn sm" id="st-build-docx">生成整书 Word（.docx）</button>
+      <button class="btn sm" id="st-build-pdf">生成整书 PDF</button>
+    </div>
+    <div class="st-msg" id="st-build-msg"></div>
+    <div id="st-check-list" class="st-check-list"></div>
+    <label class="st-force"><input type="checkbox" id="st-force"> 我已逐条核对以上提醒，确认按当前书稿生成</label>
+    <div class="st-hint">有红色错误时不能生成；有提醒时需要逐条核对并勾选确认。生成内容：扉页、版权信息、目录、各章（另起页）、章末译者注；PDF 自动加页码（扉页不显示）。</div>
   </div>
 </section>
 </main>
@@ -2107,5 +2210,6 @@ Entfremdung | 异化 | 马克思；与 Verfremdung「间离」区分"></textarea
 <script src="js/30-file-vault.js"></script>
 <script src="js/31-book-shelf.js"></script>
 <script src="js/32-translator-notes.js"></script>
+<script src="js/33-book-studio.js"></script>
 </body>
 </html>

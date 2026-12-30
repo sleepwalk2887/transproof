@@ -673,14 +673,27 @@ function fmtParseMs(text){
   }
   return blocks;
 }
+function fmtBlockRuns(b){
+  if(b && Array.isArray(b.runs)) return b.runs;
+  const t = (b && b.text != null) ? String(b.text) : '';
+  return t ? [{ text: t, bold: !!b.bold }] : [];
+}
 function fmtBlocksStats(blocks){
   let chars = 0;
   for(const b of blocks){
-    for(const r of b.runs) chars += r.text.length;
+    for(const r of fmtBlockRuns(b)) chars += String(r.text || '').length;
   }
   return { paragraphs: blocks.length, chars: chars };
 }
-
+function fmtPPrAdd(pPr, inner){
+  pPr = String(pPr || '');
+  if(/<\/w:pPr>/.test(pPr)) return pPr.replace(/<\/w:pPr>/, inner + '</w:pPr>');
+  return '<w:pPr>' + inner + '</w:pPr>';
+}
+function fmtPPrSetJc(pPr, val){
+  pPr = String(pPr || '').replace(/<w:jc\b[^>]*\/>/g, '').replace(/<w:jc\b[^>]*>[\s\S]*?<\/w:jc>/g, '');
+  return fmtPPrAdd(pPr, '<w:jc w:val="' + val + '"/>');
+}
 /* ── DOCX 生成 ── */
 function fmtForceBold(rPr){
   let out = String(rPr || '');
@@ -712,11 +725,33 @@ function fmtBuildDocumentXml(profile, blocks){
   for(const b of blocks){
     const key = b.kind ? ('h' + b.kind) : 'body';
     const f = formats[key] || formats.body || { pPr:'', rPr:'' };
-    let p = '<w:p>' + (f.pPr || '');
+    let pPr = String(f.pPr || '');
+    if(b.noIndent) pPr = pPr.replace(/<w:ind\b[^>]*\/>/g, '').replace(/<w:ind\b[^>]*>[\s\S]*?<\/w:ind>/g, '');
+    if(b.align) pPr = fmtPPrSetJc(pPr, b.align === 'both' ? 'both' : (b.align === 'center' ? 'center' : (b.align === 'right' ? 'right' : 'left')));
+    if(b.outline != null && b.outline !== '') pPr = fmtPPrAdd(pPr, '<w:outlineLvl w:val="' + Math.max(0, Math.min(8, Number(b.outline) || 0)) + '"/>');
+    const runs = fmtBlockRuns(b);
+    const isSpacer = !!b.spacer && !runs.length;
+    if(isSpacer){
+      const n = Math.max(1, Math.min(40, Math.round((Number(b.height) || 24) / 14)));
+      for(let i = 0; i < n; i++) bodyInner += '<w:p>' + pPr + '<w:r><w:t xml:space="preserve"></w:t></w:r></w:p>';
+      continue;
+    }
+    if(b.pageBreak) bodyInner += '<w:p><w:r><w:br w:type="page"/></w:r></w:p>';
     const baseRPr = f.rPr || '';
-    for(const r of b.runs){
-      const rp = r.bold ? fmtForceBold(baseRPr) : baseRPr;
-      p += fmtMakeRun(r.text, rp);
+    const halfPt = b.fontSize ? Math.round(Number(b.fontSize) * 2) : 0;
+    let p = '<w:p>' + pPr;
+    if(runs.length){
+      for(const r of runs){
+        let rp = baseRPr;
+        if(b.bold || r.bold) rp = fmtForceBold(rp);
+        if(halfPt) rp = fmtForceSize(rp, halfPt);
+        p += fmtMakeRun(r.text, rp);
+      }
+    }else{
+      let rp = baseRPr;
+      if(b.bold) rp = fmtForceBold(rp);
+      if(halfPt) rp = fmtForceSize(rp, halfPt);
+      p += fmtMakeRun('', rp);
     }
     p += '</w:p>';
     bodyInner += p;
@@ -943,16 +978,38 @@ function fmtLayoutPages(blocks, profile){
   }
   const meas = document.createElement('canvas').getContext('2d');
   const prepared = blocks.map(function(b){
-    return { block: b, style: pdf[b.kind ? ('h' + b.kind) : 'body'] || pdf.body };
+    const base = pdf[b.kind ? ('h' + b.kind) : 'body'] || pdf.body;
+    const style = Object.assign({}, base);
+    if(b.bold) style.bold = true;
+    if(b.fontSize){
+      const fs = Number(b.fontSize);
+      if(fs > 0){
+        if(base.fontSize) style.lineHeight = (Number(base.lineHeight) || Number(base.fontSize) * 2) * (fs / Number(base.fontSize));
+        style.fontSize = fs;
+      }
+    }
+    if(b.align) style.align = b.align;
+    if(b.noIndent) style.firstLine = 0;
+    if(b.spaceBefore != null) style.before = Number(b.spaceBefore) || 0;
+    if(b.spaceAfter != null) style.after = Number(b.spaceAfter) || 0;
+    return { block: b, style: style };
   });
   for(let bi = 0; bi < prepared.length; bi++){
+    const blk = prepared[bi].block;
+    if(blk.pageBreak && y > top + 0.5) newPage();
+    if(blk.spacer){
+      const h = Math.max(4, Number(blk.height) || 24);
+      if(y + h > bottomLimit + 0.5 && y > top + 0.5) newPage();
+      y += h;
+      continue;
+    }
     const style = prepared[bi].style;
     const firstLine = style.firstLine || 0;
     const left = style.left || 0;
     const right = style.right || 0;
     const availBase = Math.max(1, contentWidth - left - right);
     const firstAvail = Math.max(1, availBase - firstLine);
-    const tokens = fmtTokenizeRuns(prepared[bi].block.runs);
+    const tokens = fmtTokenizeRuns(fmtBlockRuns(blk));
     const measure = fmtMakeMeasure(meas, style);
     const lines = fmtWrapTokens(tokens, firstAvail, availBase, style, measure);
     if(style.keepNext && lines.length){
@@ -981,7 +1038,7 @@ function fmtLayoutPages(blocks, profile){
   if(cur.lines.length) pages.push(cur);
   else if(!pages.length) pages.push(cur);
   let before = '';
-  for(const b of blocks) for(const r of b.runs) before += r.text;
+  for(const b of blocks) for(const r of fmtBlockRuns(b)) before += r.text;
   before = before.replace(/\s+/g, '');
   let after = '';
   for(const pg of pages) for(const ln of pg.lines) for(const t of ln.tokens) after += t.text;
@@ -989,7 +1046,6 @@ function fmtLayoutPages(blocks, profile){
   if(before !== after) throw new Error('排版自检未通过：排版前后文字不一致（可能漏段）');
   return { pages: pages, pageW: W, pageH: H };
 }
-
 function fmtDataUrlBytes(url){
   const i = url.indexOf(',');
   const b64 = url.slice(i + 1);
@@ -1112,6 +1168,19 @@ async function fmtRenderPdf(blocks, profile, onProgress){
         x += tw;
         if(gapAfterSpace && /^\s+$/.test(t.text)) x += gapAfterSpace;
         else if(gapEvery) x += gapEvery;
+      }
+    }
+    if(profile.pageNumbers){
+      const skip = Math.max(0, Number(profile.pageNumbers.skipFirst) || 0);
+      if(pi >= skip){
+        const fbot = (profile.page && profile.page.margin && Number(profile.page.margin.bottom)) || 72;
+        ctx.save();
+        ctx.font = '10px "Times New Roman", serif';
+        ctx.fillStyle = '#000000';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(String(pi + 1), pageW / 2, pageH - Math.max(14, fbot / 2));
+        ctx.restore();
       }
     }
     const jpeg = await fmtCanvasJpegBytes(canvas, 0.88);

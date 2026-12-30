@@ -1,4 +1,4 @@
-// 86：原文/译文整理不再截断长文，逐块校验并拒绝不完整输出（v4.74.0）
+// 86：原文/译文整理不再截断长文，逐块校验并拒绝不完整输出（v4.75.0）
 const path = require('path');
 const { chromium } = require(path.join('C:/Users/Andrew/.workbuddy/binaries/node/workspace/node_modules/playwright-core'));
 const EXE = 'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe';
@@ -22,7 +22,7 @@ function T(name, ok, extra){ if(ok){ pass++; console.log('  ok  ' + name); } els
   await page.waitForTimeout(700);
 
   const ver = await page.evaluate(() => APP_VERSION);
-  T('版本 4.74.0', ver === '4.74.0', ver);
+  T('版本 4.75.0', ver === '4.75.0', ver);
 
   // 1) 超过旧上限 12000 字的长文：按块调用模型，结果完整且每块都小于上限
   const longRes = await page.evaluate(async () => {

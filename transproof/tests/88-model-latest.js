@@ -57,7 +57,7 @@ function T(name, ok, extra){ if(ok){ pass++; console.log('  ok  ' + name); } els
     return out;
   }).catch(e => ({ fatal: String(e && e.stack || e) }));
 
-  T('版本 4.74.0', r.ver === '4.74.0', r.ver || JSON.stringify(r));
+  T('版本 4.75.0', r.ver === '4.75.0', r.ver || JSON.stringify(r));
   T('服务商返回的新模型排最前（gpt-6 > gpt-5.2 > 4.1 > 4o）', Array.isArray(r.fetched) && r.fetched[0] === 'gpt-6' && r.fetched.indexOf('gpt-5.2') < r.fetched.indexOf('gpt-4o') && r.fetched.indexOf('text-embedding-3-large') < 0, JSON.stringify(r.fetched));
   T('有服务商名单时不再混入旧的内置推荐模型', JSON.stringify(r.authoritative) === JSON.stringify(['gpt-6', 'gpt-4o']), JSON.stringify(r.authoritative));
   T('自动选模型优先稳定版，不选 preview', r.pickStable === 'deepseek-chat', r.pickStable);
